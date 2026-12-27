@@ -1,0 +1,3217 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="資金預算" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#f4f6f9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0d1016" media="(prefers-color-scheme: dark)" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <title>個人資金預算與記賬</title>
+  <style>
+    /* ============================================================
+       1. SELF-CONTAINED THEME TOKENS (100% OFFLINE, LIGHT & DARK)
+       ============================================================ */
+    :root {
+      --background: #f4f6f9;
+      --card: #ffffff;
+      --border: #dfe4ec;
+      --card-border: #eaedf2;
+      --foreground: #111827;
+      --muted-foreground: #64748b;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #eef2f6;
+      --secondary-foreground: #1e293b;
+      --link: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+      --chart-1: #2563eb;
+      --chart-2: #10b981;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-lg: 0 10px 30px rgba(15, 23, 42, 0.14);
+      color-scheme: light;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --background: #0d1016;
+        --card: #161b24;
+        --border: #283040;
+        --card-border: #202736;
+        --foreground: #f1f5f9;
+        --muted-foreground: #94a3b8;
+        --primary: #3b82f6;
+        --primary-foreground: #ffffff;
+        --secondary: #222a38;
+        --secondary-foreground: #e2e8f0;
+        --link: #60a5fa;
+        --success: #22c55e;
+        --warning: #f59e0b;
+        --error: #f87171;
+        --chart-1: #3b82f6;
+        --chart-2: #34d399;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+        --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.48);
+        color-scheme: dark;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --background: #0d1016;
+      --card: #161b24;
+      --border: #283040;
+      --card-border: #202736;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --secondary: #222a38;
+      --secondary-foreground: #e2e8f0;
+      --link: #60a5fa;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --error: #f87171;
+      --chart-1: #3b82f6;
+      --chart-2: #34d399;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.48);
+      color-scheme: dark;
+    }
+
+    /* ============================================================
+       2. BASE & RESET (ZERO-ZOOM MOBILE APP FEEL)
+       ============================================================ */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--background);
+      color: var(--foreground);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang HK", "Noto Sans TC", system-ui, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+      touch-action: pan-x pan-y;
+      -webkit-text-size-adjust: 100%;
+      overflow-x: clip;
+    }
+    button, a, input, select, textarea, label {
+      touch-action: manipulation;
+      font-family: inherit;
+    }
+    h1, h2, h3, h4, p { margin: 0; }
+    .hidden { display: none !important; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+
+    /* ============================================================
+       3. LAYOUT & UTILITY CLASSES
+       ============================================================ */
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 12px;
+    }
+    @media (min-width: 640px) {
+      .container { padding: 0 20px; }
+    }
+    main.app-main {
+      padding-top: 14px;
+      padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .stack-2 > * + * { margin-top: 8px; }
+    .stack-3 > * + * { margin-top: 12px; }
+    .stack-4 > * + * { margin-top: 16px; }
+
+    .flex { display: flex; }
+    .flex-col { flex-direction: column; }
+    .flex-wrap { flex-wrap: wrap; }
+    .items-center { align-items: center; }
+    .items-start { align-items: flex-start; }
+    .items-end { align-items: flex-end; }
+    .justify-between { justify-content: space-between; }
+    .justify-end { justify-content: flex-end; }
+    .gap-1 { gap: 4px; }
+    .gap-15 { gap: 6px; }
+    .gap-2 { gap: 8px; }
+    .gap-25 { gap: 10px; }
+    .gap-3 { gap: 12px; }
+    .gap-4 { gap: 16px; }
+    .min-w-0 { min-width: 0; }
+    .shrink-0 { flex-shrink: 0; }
+    .flex-1 { flex: 1 1 0%; }
+    .w-full { width: 100%; }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .text-right { text-align: right; }
+    .text-center { text-align: center; }
+
+    .text-xs { font-size: 12px; }
+    .text-sm { font-size: 13.5px; }
+    .text-base { font-size: 15px; }
+    .text-lg { font-size: 18px; }
+    .text-xl { font-size: 21px; }
+    .font-medium { font-weight: 500; }
+    .font-semibold { font-weight: 600; }
+    .font-bold { font-weight: 700; }
+    .text-muted { color: var(--muted-foreground); }
+    .text-success { color: var(--success); }
+    .text-warning { color: var(--warning); }
+    .text-error { color: var(--error); }
+    .text-link { color: var(--link); }
+    .opacity-dim { opacity: 0.52; }
+
+    /* Responsive Grids */
+    .grid { display: grid; }
+    .grid > * { min-width: 0; }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-1-sm-2 { grid-template-columns: minmax(0, 1fr); }
+    .grid-1-sm-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-1-sm-3 > .span-mobile-2 { grid-column: span 2; }
+    .grid-form { grid-template-columns: minmax(0, 1fr); }
+    .grid-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-analytics { grid-template-columns: minmax(0, 1fr); }
+    .grid-cards { grid-template-columns: minmax(0, 1fr); }
+
+    @media (min-width: 600px) {
+      .grid-1-sm-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-1-sm-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .grid-1-sm-3 > .span-mobile-2 { grid-column: span 1; }
+      .grid-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .sm-row { flex-direction: row !important; align-items: center !important; justify-content: space-between !important; }
+      .sm-no-bt { border-top: none !important; padding-top: 0 !important; }
+      .sm-show { display: block !important; }
+    }
+    @media (min-width: 820px) {
+      .grid-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .grid-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (min-width: 980px) {
+      .grid-kpi { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .grid-analytics { grid-template-columns: 5fr 7fr; align-items: start; }
+      .analytics-chart-col { order: 2; }
+      .analytics-sim-col { order: 1; }
+      .grid-settings-core { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    .sm-show { display: none; }
+
+    /* ============================================================
+       4. SURFACES, HEADER & BOTTOM NAVBAR
+       ============================================================ */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    .header-inner {
+      height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .surface-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow-sm);
+    }
+    .card-pad { padding: 14px 16px; }
+    .card-pad-sm { padding: 12px 14px; }
+    .surface-sub {
+      background: var(--background);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+    }
+    .divider-b { border-bottom: 1px solid var(--card-border); padding-bottom: 10px; }
+    .divider-t { border-top: 1px solid var(--card-border); padding-top: 12px; }
+
+    .bottom-navbar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 40;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.08);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .navbar-inner {
+      max-width: 520px;
+      margin: 0 auto;
+      height: 62px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      padding: 0 8px;
+    }
+    .nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      margin: 6px 4px;
+      border-radius: 12px;
+      border: none;
+      background: transparent;
+      color: var(--muted-foreground);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .nav-btn svg { width: 20px; height: 20px; }
+    .nav-btn:hover { color: var(--foreground); }
+    .nav-btn.is-active {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      font-weight: 600;
+    }
+
+    /* ============================================================
+       5. FORM CONTROLS, BUTTONS, PILLS, SLIDERS
+       ============================================================ */
+    .field-label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted-foreground);
+      margin-bottom: 4px;
+    }
+    .field-input {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      height: 38px;
+      padding: 0 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--background);
+      color: var(--foreground);
+      font-size: 13.5px;
+      line-height: normal;
+      outline: none;
+      -webkit-appearance: none;
+      appearance: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .field-input-sm {
+      height: 32px;
+      padding: 0 8px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+    @media (pointer: coarse) {
+      input.field-input,
+      select.field-input,
+      input.field-input-sm,
+      select.field-input-sm {
+        font-size: 16px;
+      }
+    }
+    select.field-input {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888888' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      padding-right: 28px;
+    }
+    input[type="date"].field-input,
+    input[type="month"].field-input {
+      display: flex;
+      align-items: center;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      text-align: left;
+      overflow: hidden;
+    }
+    input[type="date"].field-input::-webkit-date-and-time-value,
+    input[type="month"].field-input::-webkit-date-and-time-value {
+      text-align: left;
+      width: 100%;
+      min-width: 0;
+    }
+    .field-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 22%, transparent);
+    }
+    .field-input:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 10px;
+      background: var(--primary);
+      color: var(--primary-foreground);
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      border: none;
+      cursor: pointer;
+      transition: opacity 0.15s ease, transform 0.1s ease;
+    }
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-primary:active { transform: scale(0.98); }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 8px;
+      background: var(--background);
+      color: var(--foreground);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+    .btn-ghost:hover { background: var(--secondary); }
+    .btn-sm { height: 28px; padding: 0 9px; font-size: 12px; }
+    .btn-danger { color: var(--error); }
+
+    .btn-link {
+      background: none;
+      border: none;
+      padding: 0;
+      color: var(--link);
+      text-decoration: underline;
+      font-size: inherit;
+      cursor: pointer;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      line-height: 1.4;
+      white-space: nowrap;
+      background: var(--secondary);
+      color: var(--secondary-foreground);
+    }
+    .pill-outline {
+      background: var(--card);
+      color: var(--foreground);
+      border: 1px solid var(--border);
+    }
+
+    .seg-group {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px;
+      border-radius: 10px;
+      background: var(--background);
+      border: 1px solid var(--border);
+      gap: 2px;
+    }
+    .seg-btn {
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+      color: var(--muted-foreground);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .seg-btn:hover { color: var(--foreground); }
+    .seg-btn.is-active {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      font-weight: 600;
+    }
+
+    .subtabs-bar {
+      display: flex;
+      align-items: center;
+      overflow-x: auto;
+      white-space: nowrap;
+      padding: 4px 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .subtab-btn {
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      color: var(--muted-foreground);
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+    }
+    .subtab-btn.is-active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+      font-weight: 600;
+    }
+
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 999px;
+      background: var(--background);
+      border: 1px solid var(--border);
+      color: var(--foreground);
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.82); }
+    }
+    .sync-dot.is-syncing { animation: pulseDot 0.9s infinite ease-in-out; }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--secondary);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.2s ease, background-color 0.2s ease;
+    }
+
+    input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--primary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--border);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--primary);
+      border: 2px solid var(--card);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--primary);
+      border: 2px solid var(--card);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+    }
+
+    /* Lists, Tables & Chart */
+    .list-row {
+      background: var(--background);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .list-row-right {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 8px;
+      border-top: 1px solid var(--card-border);
+      flex-shrink: 0;
+    }
+    .empty-box {
+      padding: 24px 12px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted-foreground);
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .table-scroll-y {
+      max-height: 380px;
+      overflow-y: auto;
+    }
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      text-align: left;
+    }
+    table.data-table th, table.data-table td {
+      padding: 8px 10px;
+      white-space: nowrap;
+      border-bottom: 1px solid var(--card-border);
+    }
+    table.data-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: var(--card);
+      color: var(--muted-foreground);
+      font-weight: 500;
+      border-bottom: 1px solid var(--border);
+    }
+    table.data-table tbody tr { cursor: pointer; }
+    table.data-table tbody tr:hover { background: var(--secondary); }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 270px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    @media (min-width: 640px) {
+      .chart-wrap { height: 340px; }
+    }
+    .chart-tooltip {
+      position: absolute;
+      z-index: 20;
+      pointer-events: none;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow-lg);
+      padding: 10px;
+      font-size: 12px;
+      min-width: 210px;
+      max-width: 260px;
+    }
+    .risk-banner {
+      margin-top: 12px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--warning);
+      background: var(--background);
+      font-size: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Modal & Toast */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(0, 0, 0, 0.54);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+    .modal-box {
+      width: 100%;
+      max-width: 440px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow-lg);
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-body { padding: 16px; font-size: 12.5px; }
+
+    .toast-bar {
+      position: fixed;
+      left: 50%;
+      bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+      transform: translateX(-50%);
+      z-index: 55;
+      background: var(--foreground);
+      color: var(--background);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 500;
+      box-shadow: var(--shadow-lg);
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .toast-bar.is-show { opacity: 0.96; }
+
+    .custom-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+  </style>
+</head>
+<body>
+
+  <!-- Top Sticky Header -->
+  <header class="app-header">
+    <div class="container header-inner">
+      <div class="min-w-0">
+        <h1 id="topPageTitle" class="text-base font-bold truncate">日常記賬</h1>
+        <p id="topPageSub" class="text-xs text-muted truncate sm-show">即時記錄現金與信用卡消費，自動同步 Google Sheet</p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="syncStatusBtn" type="button" class="sync-pill" title="檢視或觸發 Google Sheets 同步">
+          <span id="syncDot" class="sync-dot" style="background: var(--muted-foreground);"></span>
+          <span id="syncStatusText">未設定雲端</span>
+        </button>
+        <button id="quickAddTxBtn" type="button" class="btn-primary" style="height:32px;padding:0 12px;">+ 記一筆</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container app-main">
+
+    <!-- ============================================================ -->
+    <!-- PAGE 1: 記賬 (LEDGER)                                        -->
+    <!-- ============================================================ -->
+    <section id="page-ledger" class="app-page stack-4">
+
+      <div class="grid grid-1-sm-3 gap-25">
+        <div class="surface-card card-pad-sm span-mobile-2">
+          <div class="text-xs text-muted">今日銀行現金結餘</div>
+          <div id="ledgerTodayCash" class="text-xl font-bold" style="margin-top:4px;">HK$0</div>
+        </div>
+        <div class="surface-card card-pad-sm">
+          <div class="text-xs text-muted">本月已記帳支出</div>
+          <div id="ledgerMonthSpent" class="text-lg font-bold" style="margin-top:4px;">HK$0</div>
+        </div>
+        <div class="surface-card card-pad-sm">
+          <div class="text-xs text-muted">30 日內待還卡數</div>
+          <div id="ledgerNext30Card" class="text-lg font-bold" style="margin-top:4px;">HK$0</div>
+        </div>
+      </div>
+
+      <!-- Quick-Log Card -->
+      <form id="inlineTxForm" class="surface-card card-pad stack-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-25">
+            <h2 class="text-sm font-semibold">快速記一筆</h2>
+            <div class="seg-group">
+              <button type="button" data-qtype="expense" class="qtype-btn seg-btn is-active">支出</button>
+              <button type="button" data-qtype="income" class="qtype-btn seg-btn">收入</button>
+            </div>
+            <input id="qTxType" type="hidden" value="expense" />
+          </div>
+          <span class="text-xs text-muted">自動按信用卡截數日計入還款日</span>
+        </div>
+
+        <div class="grid grid-form gap-3">
+          <div>
+            <label for="qTxName" class="field-label">項目名稱</label>
+            <input id="qTxName" type="text" required placeholder="例如：午餐拉麵、超市買餸、搭車" class="field-input" />
+          </div>
+          <div>
+            <label for="qTxAmount" class="field-label">金額 (HK$)</label>
+            <input id="qTxAmount" type="number" min="0.1" step="1" inputmode="decimal" required placeholder="輸入金額" class="field-input font-semibold" />
+          </div>
+          <div>
+            <label for="qTxDate" class="field-label">消費／入帳日期</label>
+            <input id="qTxDate" type="date" required class="field-input" />
+          </div>
+          <div>
+            <label for="qTxCategory" class="field-label">分類</label>
+            <select id="qTxCategory" class="field-input">
+              <option value="膳食">膳食</option>
+              <option value="交通">交通</option>
+              <option value="日用品">日用品</option>
+              <option value="購物">購物</option>
+              <option value="娛樂">娛樂</option>
+              <option value="醫療">醫療</option>
+              <option value="其他">其他</option>
+            </select>
+          </div>
+          <div>
+            <label for="qTxMethod" class="field-label">付款方式</label>
+            <select id="qTxMethod" class="field-input"></select>
+          </div>
+          <div class="flex items-end">
+            <button type="submit" class="btn-primary w-full" style="height:38px;font-size:13.5px;">儲存這筆記賬</button>
+          </div>
+        </div>
+      </form>
+
+      <!-- Monthly Budget Progress -->
+      <div class="surface-card card-pad stack-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div id="txMonthProgressTitle" class="text-sm font-semibold">本月日常預算進度</div>
+            <div id="txMonthProgressNums" class="text-xs text-muted" style="margin-top:2px;"></div>
+          </div>
+          <label class="flex items-center gap-2 text-xs" style="cursor:pointer;">
+            <input id="toggleDeductTx" type="checkbox" checked />
+            <span>自動抵扣剩餘日常預算（防重複扣數）</span>
+          </label>
+        </div>
+        <div class="progress-track">
+          <div id="txProgressBar" class="progress-fill" style="width:0%;"></div>
+        </div>
+        <div id="txCategoryBreakdown" class="flex flex-wrap items-center gap-15" style="padding-top:4px;"></div>
+      </div>
+
+      <!-- Ledger List -->
+      <div class="surface-card card-pad stack-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-sm font-semibold">記賬明細</h2>
+            <span id="txSummaryCount" class="text-xs text-muted"></span>
+          </div>
+          <button id="exportTxCsvBtn" type="button" class="btn-ghost btn-sm">匯出 CSV</button>
+        </div>
+
+        <div class="grid grid-filters gap-2">
+          <select id="txFilterMonth" class="field-input field-input-sm"><option value="all">全部月份</option></select>
+          <select id="txFilterMethod" class="field-input field-input-sm"><option value="all">全部付款方式</option></select>
+          <select id="txFilterCategory" class="field-input field-input-sm">
+            <option value="all">全部分類</option>
+            <option value="膳食">膳食</option>
+            <option value="交通">交通</option>
+            <option value="日用品">日用品</option>
+            <option value="購物">購物</option>
+            <option value="娛樂">娛樂</option>
+            <option value="醫療">醫療</option>
+            <option value="其他">其他</option>
+          </select>
+          <input id="txSearchInput" type="search" placeholder="搜尋項目／備註..." class="field-input field-input-sm" />
+        </div>
+
+        <div id="txListWrap" class="stack-2"></div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- PAGE 2: 圖表資訊 (ANALYTICS & SIMULATOR)                      -->
+    <!-- ============================================================ -->
+    <section id="page-analytics" class="app-page hidden stack-4">
+
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div id="horizonGroup" class="seg-group">
+          <button type="button" data-months="3" class="horizon-btn seg-btn">3個月</button>
+          <button type="button" data-months="6" class="horizon-btn seg-btn">6個月</button>
+          <button type="button" data-months="12" class="horizon-btn seg-btn">1年</button>
+          <button type="button" data-months="24" class="horizon-btn seg-btn">2年</button>
+          <button type="button" data-months="36" class="horizon-btn seg-btn">3年</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="horizonRangeLabel" class="text-xs text-muted sm-show"></span>
+          <button id="exportCsvBtn" type="button" class="btn-ghost btn-sm">匯出預算 CSV</button>
+        </div>
+      </div>
+
+      <!-- 4 KPIs -->
+      <div class="grid grid-kpi gap-25">
+        <div class="surface-card card-pad-sm">
+          <div class="text-xs text-muted">期末預計銀行現金</div>
+          <div id="kpiEndCash" class="text-lg font-bold" style="margin-top:4px;">HK$0</div>
+          <div id="kpiEndCashDiff" class="text-xs text-muted truncate" style="margin-top:3px;">與基準相同</div>
+        </div>
+        <div class="surface-card card-pad-sm">
+          <div class="text-xs text-muted">期末真實淨結餘</div>
+          <div id="kpiEndNet" class="text-lg font-bold" style="margin-top:4px;">HK$0</div>
+          <div id="kpiNetGrowth" class="text-xs text-muted truncate" style="margin-top:3px;">期內淨增幅</div>
+        </div>
+        <div class="surface-card card-pad-sm">
+          <div class="text-xs text-muted">期內最低現金水位</div>
+          <div id="kpiMinCash" class="text-lg font-bold" style="margin-top:4px;">HK$0</div>
+          <div id="kpiMinCashDate" class="text-xs text-muted truncate" style="margin-top:3px;">-</div>
+        </div>
+        <div class="surface-card card-pad-sm">
+          <div class="text-xs text-muted">未來 30 日待還卡數</div>
+          <div id="kpiNext30Card" class="text-lg font-bold" style="margin-top:4px;">HK$0</div>
+          <div id="kpiNextDueInfo" class="text-xs text-muted truncate" style="margin-top:3px;">-</div>
+        </div>
+      </div>
+
+      <!-- Chart + Sliders -->
+      <div class="grid grid-analytics gap-4">
+        <div class="analytics-chart-col stack-4 min-w-0">
+          <div class="surface-card card-pad">
+            <div class="flex flex-wrap items-start justify-between gap-2" style="margin-bottom:10px;">
+              <div>
+                <h2 class="text-sm font-semibold">資金增幅與每日現金走勢</h2>
+                <p class="text-xs text-muted" style="margin-top:2px;">拖動或點擊檢視每日收支與卡數扣數</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-3 text-xs">
+                <span class="flex items-center gap-15"><span id="legendCashDot" style="width:12px;height:4px;border-radius:99px;display:inline-block;"></span>銀行現金</span>
+                <span class="flex items-center gap-15"><span id="legendNetDot" style="width:12px;height:4px;border-radius:99px;display:inline-block;"></span>淨結餘</span>
+                <span class="flex items-center gap-15 text-muted"><span id="legendBaseDot" style="width:12px;border-top:2px dashed;display:inline-block;"></span>基準</span>
+                <span class="flex items-center gap-15 text-muted"><span id="legendBufDot" style="width:12px;border-top:2px dotted;display:inline-block;"></span>警戒線</span>
+              </div>
+            </div>
+
+            <div id="chartWrap" class="chart-wrap">
+              <canvas id="cashflowCanvas" style="width:100%;height:100%;display:block;cursor:crosshair;"></canvas>
+              <div id="chartTooltip" class="chart-tooltip hidden"></div>
+            </div>
+            <div id="riskAlertBanner" class="risk-banner hidden"></div>
+          </div>
+
+          <div class="surface-card card-pad">
+            <div class="flex flex-wrap items-center justify-between gap-2 divider-b">
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-semibold">單日現金流詳情</h3>
+                <span id="inspectorDateBadge" class="pill font-medium">-</span>
+              </div>
+              <div class="flex items-center gap-15">
+                <button id="prevDayBtn" type="button" class="btn-ghost btn-sm">前一日</button>
+                <button id="nextEventDayBtn" type="button" class="btn-ghost btn-sm">下個變動日</button>
+                <button id="nextDayBtn" type="button" class="btn-ghost btn-sm">後一日</button>
+              </div>
+            </div>
+            <div id="inspectorBody" class="text-xs" style="padding-top:12px;"></div>
+          </div>
+        </div>
+
+        <!-- Sliders -->
+        <aside class="analytics-sim-col surface-card card-pad stack-3">
+          <div class="flex items-center justify-between gap-2 divider-b">
+            <div>
+              <h2 class="text-sm font-semibold">互動滑竿模擬 (What-If)</h2>
+              <p class="text-xs text-muted">拉動或直接輸入，即時對比基準線</p>
+            </div>
+            <div class="flex items-center gap-15">
+              <button id="lockBaselineBtn" type="button" class="btn-ghost btn-sm">設為基準</button>
+              <button id="resetSimBtn" type="button" class="btn-ghost btn-sm text-muted">還原</button>
+            </div>
+          </div>
+
+          <div class="stack-2">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <label for="inputSavings" class="font-medium">現有儲蓄（銀行現金）</label>
+              <div class="flex items-center gap-1" style="width:130px;">
+                <span class="text-muted">HK$</span>
+                <input id="inputSavings" type="number" step="1000" min="0" inputmode="numeric" class="field-input field-input-sm text-right font-semibold" />
+              </div>
+            </div>
+            <input id="sliderSavings" type="range" min="0" max="500000" step="1000" />
+          </div>
+
+          <div class="stack-2">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <label for="inputBuffer" class="font-medium">安全現金警戒線</label>
+              <div class="flex items-center gap-1" style="width:130px;">
+                <span class="text-muted">HK$</span>
+                <input id="inputBuffer" type="number" step="1000" min="0" inputmode="numeric" class="field-input field-input-sm text-right font-semibold" />
+              </div>
+            </div>
+            <input id="sliderBuffer" type="range" min="0" max="150000" step="1000" />
+          </div>
+
+          <div class="stack-2">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <label for="inputIncomeDelta" class="font-medium">每月收入增減模擬</label>
+              <div class="flex items-center gap-1" style="width:130px;">
+                <span class="text-muted">HK$</span>
+                <input id="inputIncomeDelta" type="number" step="500" inputmode="numeric" class="field-input field-input-sm text-right font-semibold" />
+              </div>
+            </div>
+            <input id="sliderIncomeDelta" type="range" min="-15000" max="30000" step="500" />
+            <div id="incomeDeltaHint" class="text-xs text-muted">模擬每月固定收入：HK$0</div>
+          </div>
+
+          <div class="stack-2 divider-t">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <label for="inputVarMonthly" class="font-medium">日常浮動消費（每月）</label>
+              <div class="flex items-center gap-1" style="width:130px;">
+                <span class="text-muted">HK$</span>
+                <input id="inputVarMonthly" type="number" step="500" min="0" inputmode="numeric" class="field-input field-input-sm text-right font-semibold" />
+              </div>
+            </div>
+            <input id="sliderVarMonthly" type="range" min="0" max="30000" step="500" />
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span id="varDailyHint" class="text-muted">約 HK$200 / 日</span>
+              <select id="selectVarMethod" aria-label="日常消費付款方式" class="field-input field-input-sm" style="width:155px;"></select>
+            </div>
+          </div>
+
+          <div class="stack-2 divider-t">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold">未來特別預算快速微調</span>
+              <span class="text-muted">開關 / 拉動</span>
+            </div>
+            <div id="quickFutureList" class="stack-2 custom-scroll" style="max-height:220px;overflow-y:auto;padding-right:2px;"></div>
+          </div>
+
+          <div class="divider-t flex items-center justify-between text-xs">
+            <label class="flex items-center gap-2" style="cursor:pointer;">
+              <input id="toggleBaseline" type="checkbox" checked />
+              <span>顯示基準虛線</span>
+            </label>
+            <span id="simStatusBadge" class="text-xs text-muted">與基準一致</span>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Daily Ledger / 90-Day Card Bills -->
+      <div class="surface-card" style="overflow:hidden;">
+        <div class="flex flex-wrap items-center justify-between gap-2" style="padding:12px 16px;border-bottom:1px solid var(--border);">
+          <div class="seg-group">
+            <button type="button" data-subview="daily" class="analytics-sub-btn seg-btn is-active">每日現金流明細</button>
+            <button type="button" data-subview="bills" class="analytics-sub-btn seg-btn">90 日信用卡找數日程</button>
+          </div>
+          <span id="dailyCountText" class="text-xs text-muted"></span>
+        </div>
+
+        <div id="subview-daily" class="card-pad stack-3">
+          <div class="grid grid-1-sm-2 gap-2" style="max-width:440px;">
+            <select id="dailyFilterMode" class="field-input field-input-sm">
+              <option value="events">只顯示有收支／還款變動日子</option>
+              <option value="card_due">只顯示信用卡還款日</option>
+              <option value="risk">只顯示低於警戒線日子</option>
+              <option value="all">顯示每一日</option>
+            </select>
+            <select id="dailyMonthFilter" class="field-input field-input-sm">
+              <option value="all">全部月份</option>
+            </select>
+          </div>
+          <div id="dailyTableWrap" class="table-wrap table-scroll-y custom-scroll"></div>
+        </div>
+
+        <div id="subview-bills" class="hidden card-pad">
+          <div id="upcomingCardBills" class="table-wrap custom-scroll"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- PAGE 3: 設定 (SETTINGS + GOOGLE SHEETS SYNC)                 -->
+    <!-- ============================================================ -->
+    <section id="page-settings" class="app-page hidden stack-4">
+
+      <!-- Google Sheets Cloud Auto-Sync Card -->
+      <div id="cloudSyncCard" class="surface-card card-pad stack-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 divider-b">
+          <div>
+            <h2 class="text-sm font-semibold">☁️ Google Sheets 自動同步設定</h2>
+            <p class="text-xs text-muted" style="margin-top:2px;">網址同私人密碼只儲存在你部裝置本機，絕對不會上傳至 GitHub</p>
+          </div>
+          <span id="cloudBadgeDetail" class="pill">未連線</span>
+        </div>
+
+        <div class="grid grid-1-sm-2 gap-3">
+          <div>
+            <label for="cfgScriptUrl" class="field-label">Google Apps Script 網頁應用程式網址（/exec 結尾）</label>
+            <input id="cfgScriptUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="field-input" autocomplete="off" />
+          </div>
+          <div>
+            <label for="cfgSyncToken" class="field-label">私人同步密碼 (SYNC_TOKEN)</label>
+            <div class="flex gap-15">
+              <input id="cfgSyncToken" type="password" placeholder="輸入你在 Code.gs 設定的密碼" class="field-input" autocomplete="off" />
+              <button id="toggleTokenVisBtn" type="button" class="btn-ghost" style="height:38px;">顯示</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label class="flex items-center gap-2 text-xs" style="cursor:pointer;">
+            <input id="cfgAutoSync" type="checkbox" checked />
+            <span>有網絡時自動背景同步改動（斷網暫存本機，恢復連線自動補傳）</span>
+          </label>
+          <span id="cloudLastMsg" class="text-xs text-muted"></span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="saveAndTestCloudBtn" type="button" class="btn-primary">儲存並測試連線</button>
+          <button id="manualPushBtn" type="button" class="btn-ghost">立即上傳至 Sheet</button>
+          <button id="manualPullBtn" type="button" class="btn-ghost">從 Sheet 載入至本機</button>
+          <button id="clearCloudBtn" type="button" class="btn-ghost btn-danger">中斷雲端連線</button>
+        </div>
+      </div>
+
+      <!-- Core Account & Display Settings -->
+      <div class="surface-card card-pad stack-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 divider-b">
+          <div>
+            <h2 class="text-sm font-semibold">基本資產、外觀與備份</h2>
+            <p class="text-xs text-muted">數值與「圖表資訊」頁的滑竿即時同步</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="seg-group" aria-label="主題外觀">
+              <button type="button" data-theme-choice="auto" class="theme-btn seg-btn is-active">自動</button>
+              <button type="button" data-theme-choice="light" class="theme-btn seg-btn">淺色</button>
+              <button type="button" data-theme-choice="dark" class="theme-btn seg-btn">深色</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-1-sm-2 grid-settings-core gap-3">
+          <div>
+            <label for="setSavings" class="field-label">現有儲蓄（銀行現金 HK$）</label>
+            <input id="setSavings" type="number" min="0" step="1000" inputmode="numeric" class="field-input font-semibold" />
+          </div>
+          <div>
+            <label for="setBuffer" class="field-label">安全現金警戒線 (HK$)</label>
+            <input id="setBuffer" type="number" min="0" step="1000" inputmode="numeric" class="field-input font-semibold" />
+          </div>
+          <div>
+            <label for="setVarMonthly" class="field-label">每月日常浮動消費預算 (HK$)</label>
+            <input id="setVarMonthly" type="number" min="0" step="500" inputmode="numeric" class="field-input font-semibold" />
+          </div>
+          <div>
+            <label for="setVarMethod" class="field-label">日常消費預設付款方式</label>
+            <select id="setVarMethod" class="field-input"></select>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 divider-t">
+          <button id="settingsExportBtn" type="button" class="btn-ghost">匯出每日預算 CSV</button>
+          <button id="settingsExportTxBtn" type="button" class="btn-ghost">匯出記賬 CSV</button>
+          <button id="resetDemoBtn" type="button" class="btn-ghost btn-danger">重設範例數據</button>
+        </div>
+      </div>
+
+      <!-- Categorized Rules Sub-tabs -->
+      <div class="surface-card" style="overflow:hidden;">
+        <div role="tablist" class="subtabs-bar custom-scroll">
+          <button type="button" role="tab" data-stab="cards" class="subtab-btn is-active">信用卡設定</button>
+          <button type="button" role="tab" data-stab="fixed" class="subtab-btn">每月固定支出</button>
+          <button type="button" role="tab" data-stab="future" class="subtab-btn">未來特別預算</button>
+          <button type="button" role="tab" data-stab="income" class="subtab-btn">出糧日與收入</button>
+        </div>
+
+        <div class="card-pad">
+          <div id="spanel-cards" class="spanel stack-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-semibold">我的信用卡（截數日、還款日及現有卡數）</h3>
+                <p class="text-xs text-muted">信用卡簽賬按截數日歸帳，並於還款日一次過扣減銀行現金。</p>
+              </div>
+              <button id="addCardBtn" type="button" class="btn-primary" style="height:32px;padding:0 12px;">+ 新增信用卡</button>
+            </div>
+            <div id="cardsGrid" class="grid grid-cards gap-3"></div>
+          </div>
+
+          <div id="spanel-fixed" class="spanel hidden stack-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-semibold">每月固定支出</h3>
+                <p id="fixedSummaryText" class="text-xs text-muted"></p>
+              </div>
+              <button id="addFixedBtn" type="button" class="btn-primary" style="height:32px;padding:0 12px;">+ 新增固定支出</button>
+            </div>
+            <div id="fixedListWrap" class="stack-2"></div>
+          </div>
+
+          <div id="spanel-future" class="spanel hidden stack-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-semibold">未來特別預算（旅行、交稅、大額消費）</h3>
+                <p id="futureSummaryText" class="text-xs text-muted"></p>
+              </div>
+              <button id="addFutureBtn" type="button" class="btn-primary" style="height:32px;padding:0 12px;">+ 新增未來預算</button>
+            </div>
+            <div id="futureListWrap" class="stack-2"></div>
+          </div>
+
+          <div id="spanel-income" class="spanel hidden stack-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-semibold">每月出糧日與額外收入</h3>
+                <p id="incomeSummaryText" class="text-xs text-muted"></p>
+              </div>
+              <button id="addIncomeBtn" type="button" class="btn-primary" style="height:32px;padding:0 12px;">+ 新增收入項目</button>
+            </div>
+            <div id="incomeListWrap" class="stack-2"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Fixed Bottom 3-Page Navigation Bar -->
+  <nav aria-label="主功能導覽" class="bottom-navbar">
+    <div class="navbar-inner">
+      <button type="button" data-page="ledger" class="nav-btn is-active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+        </svg>
+        <span>記賬</span>
+      </button>
+      <button type="button" data-page="analytics" class="nav-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>
+        </svg>
+        <span>圖表資訊</span>
+      </button>
+      <button type="button" data-page="settings" class="nav-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+        <span>設定</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Modal -->
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="modalTitle" class="text-sm font-semibold">編輯項目</h3>
+        <button id="modalCloseBtn" type="button" class="btn-ghost btn-sm" style="border:none;">✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toastBar" class="toast-bar"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. DATE, FORMAT & UTILITY HELPERS
+      // ============================================================
+      function pad2(n) { return String(n).padStart(2, '0'); }
+      function todayYMD() {
+        const d = new Date();
+        return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+      }
+      function fmtHM(iso) {
+        const d = iso ? new Date(iso) : new Date();
+        if (isNaN(d.getTime())) return '';
+        return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+      }
+      function parseYMD(ymd) {
+        const p = String(ymd || todayYMD()).split('-').map(Number);
+        return [p[0] || 2026, p[1] || 1, p[2] || 1];
+      }
+      function formatYMD(y, m, d) { return `${y}-${pad2(m)}-${pad2(d)}`; }
+      function daysInMonth(y, m) { return new Date(y, m, 0).getDate(); }
+      function addDaysYMD(ymd, delta) {
+        const [y, m, d] = parseYMD(ymd);
+        const dt = new Date(y, m - 1, d + delta);
+        return formatYMD(dt.getFullYear(), dt.getMonth() + 1, dt.getDate());
+      }
+      function addMonthsYM(y, m, delta) {
+        const total = (y * 12 + (m - 1)) + delta;
+        return [Math.floor(total / 12), (total % 12) + 1];
+      }
+      function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+      function weekdayHK(ymd) {
+        const [y, m, d] = parseYMD(ymd);
+        return '週' + ['日', '一', '二', '三', '四', '五', '六'][new Date(y, m - 1, d).getDay()];
+      }
+      function ymOf(ymd) { return String(ymd || '').slice(0, 7); }
+      function fmtHKD(n, showSign = false) {
+        const r = Math.round(n || 0);
+        const abs = Math.abs(r).toLocaleString('en-US');
+        if (r < 0) return `-HK$${abs}`;
+        if (showSign && r > 0) return `+HK$${abs}`;
+        return `HK$${abs}`;
+      }
+      function fmtCompactHKD(n) {
+        const abs = Math.abs(n || 0);
+        const sign = n < 0 ? '-' : '';
+        if (abs >= 1000000) return `${sign}$${(abs / 1000000).toFixed(1)}M`;
+        if (abs >= 10000) return `${sign}$${Math.round(abs / 1000)}k`;
+        return `${sign}$${Math.round(abs).toLocaleString('en-US')}`;
+      }
+      function escapeHtml(str) {
+        return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      function uid(prefix) { return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`; }
+      function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toastBar');
+        el.textContent = msg;
+        el.classList.add('is-show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('is-show'), 2200);
+      }
+
+      // ============================================================
+      // 2. THEME PREFERENCE
+      // ============================================================
+      const THEME_KEY = 'hk_budget_theme_v1';
+      function applyTheme(choice) {
+        const c = (choice === 'light' || choice === 'dark') ? choice : 'auto';
+        try { localStorage.setItem(THEME_KEY, c); } catch {}
+        if (c === 'auto') document.documentElement.removeAttribute('data-theme');
+        else document.documentElement.setAttribute('data-theme', c);
+        document.querySelectorAll('.theme-btn').forEach(btn => btn.classList.toggle('is-active', btn.dataset.themeChoice === c));
+        requestAnimationFrame(() => drawChart());
+      }
+
+      // ============================================================
+      // 3. CREDIT CARD BILLING CYCLE ENGINE
+      // ============================================================
+      function getStatementDateForTx(txYMD, statementDay) {
+        const [y, m, d] = parseYMD(txYMD);
+        const sDay = clamp(Number(statementDay) || 15, 1, 31);
+        const thisStmtD = Math.min(sDay, daysInMonth(y, m));
+        if (d <= thisStmtD) return formatYMD(y, m, thisStmtD);
+        const [ny, nm] = addMonthsYM(y, m, 1);
+        return formatYMD(ny, nm, Math.min(sDay, daysInMonth(ny, nm)));
+      }
+      function getPrevClosedStatementDate(refYMD, statementDay) {
+        const [y, m, d] = parseYMD(refYMD);
+        const sDay = clamp(Number(statementDay) || 15, 1, 31);
+        const thisStmtD = Math.min(sDay, daysInMonth(y, m));
+        if (d > thisStmtD) return formatYMD(y, m, thisStmtD);
+        const [py, pm] = addMonthsYM(y, m, -1);
+        return formatYMD(py, pm, Math.min(sDay, daysInMonth(py, pm)));
+      }
+      function getDueDateForStatement(stmtYMD, card) {
+        if (card.dueMode === 'days_after') {
+          return addDaysYMD(stmtYMD, clamp(Number(card.dueDaysAfter) || 21, 1, 60));
+        }
+        const [sy, sm] = parseYMD(stmtYMD);
+        const stmtDay = clamp(Number(card.statementDay) || 15, 1, 31);
+        const dueDay = clamp(Number(card.dueDay) || 5, 1, 31);
+        if (dueDay > stmtDay && (dueDay - stmtDay) >= 10) {
+          return formatYMD(sy, sm, Math.min(dueDay, daysInMonth(sy, sm)));
+        }
+        const [ny, nm] = addMonthsYM(sy, sm, 1);
+        return formatYMD(ny, nm, Math.min(dueDay, daysInMonth(ny, nm)));
+      }
+      function getEffectivePaymentDate(txYMD, paymentMethod, cardsMap) {
+        if (paymentMethod === 'cash' || !cardsMap[paymentMethod]) {
+          return { payDate: txYMD, stmtDate: null, isCard: false };
+        }
+        const card = cardsMap[paymentMethod];
+        const stmtDate = getStatementDateForTx(txYMD, card.statementDay);
+        const payDate = getDueDateForStatement(stmtDate, card);
+        return { payDate, stmtDate, isCard: true };
+      }
+      function getInitialCardSchedule(card, startYMD) {
+        const prevStmt = getPrevClosedStatementDate(startYMD, card.statementDay);
+        const prevDueRaw = getDueDateForStatement(prevStmt, card);
+        const billedDueDate = prevDueRaw >= startYMD ? prevDueRaw : startYMD;
+        const currStmt = getStatementDateForTx(startYMD, card.statementDay);
+        const unbilledDueDate = getDueDateForStatement(currStmt, card);
+        return { prevStmt, billedDueDate, currStmt, unbilledDueDate };
+      }
+
+      // ============================================================
+      // 4. LOCAL STATE + GOOGLE SHEETS AUTO-SYNC ENGINE
+      // ============================================================
+      const STORAGE_KEY = 'hk_budget_cashflow_sim_v1';
+      const CLOUD_KEY = 'hk_budget_cloud_cfg_v1';
+
+      function loadCloudCfg() {
+        try {
+          const raw = localStorage.getItem(CLOUD_KEY);
+          if (!raw) return { scriptUrl: '', syncToken: '', autoSync: true, lastSyncedAt: '', pendingSync: false, lastError: '' };
+          const p = JSON.parse(raw);
+          return {
+            scriptUrl: String(p.scriptUrl || '').trim(),
+            syncToken: String(p.syncToken || ''),
+            autoSync: p.autoSync !== false,
+            lastSyncedAt: String(p.lastSyncedAt || ''),
+            pendingSync: !!p.pendingSync,
+            lastError: String(p.lastError || ''),
+          };
+        } catch {
+          return { scriptUrl: '', syncToken: '', autoSync: true, lastSyncedAt: '', pendingSync: false, lastError: '' };
+        }
+      }
+
+      function saveCloudCfg() {
+        try { localStorage.setItem(CLOUD_KEY, JSON.stringify(cloudCfg)); } catch {}
+      }
+
+      let cloudCfg = loadCloudCfg();
+      let isSyncingNow = false;
+      let syncDebounceTimer = null;
+
+      function isCloudConfigured() {
+        return !!(cloudCfg.scriptUrl && cloudCfg.scriptUrl.startsWith('http') && cloudCfg.syncToken);
+      }
+
+      function updateSyncUI() {
+        const dot = document.getElementById('syncDot');
+        const txt = document.getElementById('syncStatusText');
+        const detail = document.getElementById('cloudBadgeDetail');
+        const msgEl = document.getElementById('cloudLastMsg');
+        dot.classList.remove('is-syncing');
+
+        if (!isCloudConfigured()) {
+          dot.style.background = 'var(--muted-foreground)';
+          txt.textContent = '本機暫存';
+          if (detail) detail.textContent = '尚未連接 Google Sheet';
+          if (msgEl) msgEl.textContent = '請填寫 Apps Script 網址同私人密碼即可啟用自動同步';
+          return;
+        }
+        if (isSyncingNow) {
+          dot.style.background = 'var(--warning)';
+          dot.classList.add('is-syncing');
+          txt.textContent = '同步中...';
+          if (detail) detail.textContent = '🟡 同步中...';
+          return;
+        }
+        if (!navigator.onLine) {
+          dot.style.background = 'var(--warning)';
+          txt.textContent = cloudCfg.pendingSync ? '離線待同步' : '離線模式';
+          if (detail) detail.textContent = cloudCfg.pendingSync ? '🟠 離線（有未同步改動）' : '🟠 離線運作中';
+          if (msgEl) msgEl.textContent = '目前無網絡，所有改動已安全存於本機，有網將自動補傳';
+          return;
+        }
+        if (cloudCfg.lastError) {
+          dot.style.background = 'var(--error)';
+          txt.textContent = '同步失敗';
+          if (detail) detail.textContent = '🔴 同步失敗';
+          if (msgEl) msgEl.textContent = cloudCfg.lastError;
+          return;
+        }
+        if (cloudCfg.pendingSync) {
+          dot.style.background = 'var(--warning)';
+          txt.textContent = '待同步';
+          if (detail) detail.textContent = '🟠 等待上傳';
+          if (msgEl) msgEl.textContent = '有新改動等待同步至 Google Sheet';
+          return;
+        }
+        dot.style.background = 'var(--success)';
+        const t = cloudCfg.lastSyncedAt ? fmtHM(cloudCfg.lastSyncedAt) : '';
+        txt.textContent = t ? `已同步 ${t}` : '已同步';
+        if (detail) detail.textContent = t ? `🟢 已同步 (${t})` : '🟢 已連線';
+        if (msgEl) msgEl.textContent = cloudCfg.lastSyncedAt ? `最後成功同步：${new Date(cloudCfg.lastSyncedAt).toLocaleString('zh-HK')}` : '已連接 Google Sheet';
+      }
+
+      async function pushToCloud(silent = false) {
+        if (!isCloudConfigured()) return false;
+        if (!navigator.onLine) {
+          cloudCfg.pendingSync = true;
+          saveCloudCfg();
+          updateSyncUI();
+          return false;
+        }
+        if (isSyncingNow) return false;
+
+        isSyncingNow = true;
+        cloudCfg.lastError = '';
+        updateSyncUI();
+
+        try {
+          const updatedAt = state.updatedAt || new Date().toISOString();
+          state.updatedAt = updatedAt;
+          const res = await fetch(cloudCfg.scriptUrl, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'push',
+              token: cloudCfg.syncToken,
+              updatedAt,
+              state,
+            }),
+          });
+          const data = await res.json();
+          if (!data || !data.ok) {
+            throw new Error((data && data.message) || '同步被拒絕，請檢查密碼與權限');
+          }
+          cloudCfg.lastSyncedAt = data.updatedAt || updatedAt;
+          cloudCfg.pendingSync = false;
+          cloudCfg.lastError = '';
+          saveCloudCfg();
+          if (!silent) showToast('已同步至 Google Sheet');
+          return true;
+        } catch (err) {
+          cloudCfg.pendingSync = true;
+          cloudCfg.lastError = `上傳失敗：${err.message || err}`;
+          saveCloudCfg();
+          if (!silent) showToast('同步失敗，已暫存於本機');
+          return false;
+        } finally {
+          isSyncingNow = false;
+          updateSyncUI();
+        }
+      }
+
+      async function pullFromCloud(onlyIfNewer = false, silent = false) {
+        if (!isCloudConfigured() || !navigator.onLine || isSyncingNow) return false;
+        isSyncingNow = true;
+        cloudCfg.lastError = '';
+        updateSyncUI();
+
+        try {
+          const sep = cloudCfg.scriptUrl.includes('?') ? '&' : '?';
+          const url = `${cloudCfg.scriptUrl}${sep}action=pull&token=${encodeURIComponent(cloudCfg.syncToken)}&_t=${Date.now()}`;
+          const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+          const data = await res.json();
+          if (!data || !data.ok) {
+            throw new Error((data && data.message) || '讀取失敗，請檢查密碼');
+          }
+          if (!data.hasData || !data.data) {
+            cloudCfg.lastError = '';
+            saveCloudCfg();
+            if (!silent) showToast('Google Sheet 目前為空，請先按「立即上傳」');
+            return false;
+          }
+          const remoteTime = data.updatedAt ? Date.parse(data.updatedAt) : 0;
+          const localTime = state.updatedAt ? Date.parse(state.updatedAt) : 0;
+          if (onlyIfNewer && remoteTime > 0 && localTime >= remoteTime) {
+            cloudCfg.lastSyncedAt = cloudCfg.lastSyncedAt || data.updatedAt;
+            saveCloudCfg();
+            return false;
+          }
+          const merged = normalizeState(data.data);
+          merged.updatedAt = data.updatedAt || new Date().toISOString();
+          state = merged;
+          baselineSnapshot = clone(state);
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+          cloudCfg.lastSyncedAt = merged.updatedAt;
+          cloudCfg.pendingSync = false;
+          cloudCfg.lastError = '';
+          saveCloudCfg();
+          recalculateAndRender(false, true);
+          if (!silent) showToast('已從 Google Sheet 載入最新資料');
+          return true;
+        } catch (err) {
+          cloudCfg.lastError = `讀取失敗：${err.message || err}`;
+          saveCloudCfg();
+          if (!silent) showToast(cloudCfg.lastError);
+          return false;
+        } finally {
+          isSyncingNow = false;
+          updateSyncUI();
+        }
+      }
+
+      async function pingCloud() {
+        if (!isCloudConfigured()) { showToast('請先輸入 Apps Script 網址同密碼'); return; }
+        if (!navigator.onLine) { showToast('目前無網絡連線'); return; }
+        isSyncingNow = true;
+        cloudCfg.lastError = '';
+        updateSyncUI();
+        try {
+          const sep = cloudCfg.scriptUrl.includes('?') ? '&' : '?';
+          const url = `${cloudCfg.scriptUrl}${sep}action=ping&token=${encodeURIComponent(cloudCfg.syncToken)}&_t=${Date.now()}`;
+          const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+          const data = await res.json();
+          if (!data || !data.ok) throw new Error((data && data.message) || '密碼錯誤或無法存取');
+          cloudCfg.lastError = '';
+          saveCloudCfg();
+          showToast(data.hasData ? '連線成功！偵測到雲端資料' : '連線成功！可按「立即上傳」建立資料');
+          if (!data.hasData) {
+            // Auto initial push if sheet is blank
+            isSyncingNow = false;
+            await pushToCloud(false);
+          } else {
+            isSyncingNow = false;
+            updateSyncUI();
+          }
+        } catch (err) {
+          cloudCfg.lastError = `測試失敗：${err.message || err}`;
+          saveCloudCfg();
+          showToast('連線失敗，請檢查部署權限與密碼');
+        } finally {
+          isSyncingNow = false;
+          updateSyncUI();
+        }
+      }
+
+      function scheduleAutoSync() {
+        if (!isCloudConfigured()) return;
+        cloudCfg.pendingSync = true;
+        saveCloudCfg();
+        updateSyncUI();
+        if (!cloudCfg.autoSync || !navigator.onLine) return;
+        clearTimeout(syncDebounceTimer);
+        syncDebounceTimer = setTimeout(() => { pushToCloud(true); }, 1200);
+      }
+
+      function createDefaultState() {
+        const start = todayYMD();
+        return {
+          updatedAt: '',
+          settings: {
+            startDate: start,
+            initialSavings: 85000,
+            safetyBuffer: 20000,
+            horizonMonths: 12,
+            incomeDelta: 0,
+            variableMonthly: 6000,
+            variablePaymentMethod: 'card_hsbc',
+            deductTxFromVariableBudget: true,
+            showBaseline: true,
+          },
+          cards: [
+            { id: 'card_hsbc', name: 'HSBC Red 卡', statementDay: 15, dueMode: 'fixed_day', dueDay: 5, dueDaysAfter: 21, billedUnpaid: 4200, unbilledCurrent: 1850 },
+            { id: 'card_sc', name: '渣打 Simply Cash', statementDay: 25, dueMode: 'days_after', dueDay: 15, dueDaysAfter: 21, billedUnpaid: 1900, unbilledCurrent: 680 },
+          ],
+          incomes: [
+            { id: 'inc_salary', name: '每月人工', type: 'monthly', amount: 32000, payDay: 28, date: start, startMonth: '', endMonth: '', enabled: true },
+            { id: 'inc_bonus', name: '年終雙糧 / 花紅', type: 'one_off', amount: 28000, payDay: 1, date: addDaysYMD(start, 45), startMonth: '', endMonth: '', enabled: true },
+          ],
+          fixedExpenses: [
+            { id: 'fix_rent', name: '租金 / 供樓', category: '住屋', amount: 11000, dayOfMonth: 1, paymentMethod: 'cash', startMonth: '', endMonth: '', enabled: true },
+            { id: 'fix_family', name: '家用', category: '家用', amount: 4000, dayOfMonth: 28, paymentMethod: 'cash', startMonth: '', endMonth: '', enabled: true },
+            { id: 'fix_ins', name: '醫療及人壽保險', category: '保險', amount: 1350, dayOfMonth: 10, paymentMethod: 'card_hsbc', startMonth: '', endMonth: '', enabled: true },
+            { id: 'fix_util', name: '水電煤及管理雜費', category: '住屋', amount: 850, dayOfMonth: 12, paymentMethod: 'card_hsbc', startMonth: '', endMonth: '', enabled: true },
+            { id: 'fix_sub', name: '電話費 + 寬頻 + 訂閱', category: '通訊訂閱', amount: 580, dayOfMonth: 18, paymentMethod: 'card_sc', startMonth: '', endMonth: '', enabled: true },
+          ],
+          futureBudgets: [
+            { id: 'fut_cny', name: '農曆新年利是及聚餐', amount: 4500, date: addDaysYMD(start, 42), paymentMethod: 'cash', enabled: true, note: '封利是＋團年飯' },
+            { id: 'fut_jp', name: '日本旅行 6 日', amount: 18000, date: addDaysYMD(start, 105), paymentMethod: 'card_hsbc', enabled: true, note: '機票、酒店及當地消費' },
+            { id: 'fut_tax', name: '預留交薪俸稅', amount: 12000, date: addDaysYMD(start, 165), paymentMethod: 'cash', enabled: true, note: '第一期稅款' },
+            { id: 'fut_phone', name: '換新手機', amount: 8500, date: addDaysYMD(start, 250), paymentMethod: 'card_sc', enabled: true, note: '電子產品升級' },
+          ],
+          transactions: [
+            { id: 'tx_sample_1', date: start, type: 'expense', name: '午餐拉麵', category: '膳食', amount: 108, paymentMethod: 'card_hsbc', note: '和朋友食飯' },
+            { id: 'tx_sample_2', date: start, type: 'expense', name: '港鐵及巴士', category: '交通', amount: 38, paymentMethod: 'cash', note: '交通費' },
+          ],
+        };
+      }
+
+      function normalizeState(parsed) {
+        const def = createDefaultState();
+        const st = {
+          updatedAt: String(parsed.updatedAt || ''),
+          settings: Object.assign({}, def.settings, parsed.settings || {}),
+          cards: Array.isArray(parsed.cards) ? parsed.cards : [],
+          incomes: Array.isArray(parsed.incomes) ? parsed.incomes : [],
+          fixedExpenses: Array.isArray(parsed.fixedExpenses) ? parsed.fixedExpenses : [],
+          futureBudgets: Array.isArray(parsed.futureBudgets) ? parsed.futureBudgets : [],
+          transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+        };
+        st.settings.startDate = todayYMD();
+        if (typeof st.settings.deductTxFromVariableBudget !== 'boolean') st.settings.deductTxFromVariableBudget = true;
+        return st;
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          const parsed = JSON.parse(raw);
+          if (!parsed || !parsed.settings || !Array.isArray(parsed.cards)) return createDefaultState();
+          return normalizeState(parsed);
+        } catch {
+          return createDefaultState();
+        }
+      }
+
+      function saveStateLocal(skipCloudTrigger = false) {
+        if (!skipCloudTrigger) state.updatedAt = new Date().toISOString();
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+        if (!skipCloudTrigger) scheduleAutoSync();
+      }
+
+      let state = loadState();
+      let baselineSnapshot = clone(state);
+      let activePage = 'ledger';
+      let activeSettingsTab = 'cards';
+      let activeAnalyticsSub = 'daily';
+      let selectedDayIndex = 0;
+      let hoveredDayIndex = -1;
+      let currentSim = null;
+      let baselineSim = null;
+
+      // ============================================================
+      // 5. DAILY CASH FLOW PROJECTION ENGINE
+      // ============================================================
+      function runProjection(dataState) {
+        const startYMD = dataState.settings.startDate || todayYMD();
+        const horizonMonths = clamp(Number(dataState.settings.horizonMonths) || 12, 1, 60);
+        const [sy, sm, sd] = parseYMD(startYMD);
+        const [ey, em] = addMonthsYM(sy, sm, horizonMonths);
+        const endYMD = formatYMD(ey, em, Math.min(sd, daysInMonth(ey, em)));
+
+        const days = [];
+        const dayIndexByYMD = {};
+        let cur = startYMD;
+        let safetyCap = 0;
+        while (cur <= endYMD && safetyCap < 2000) {
+          dayIndexByYMD[cur] = days.length;
+          days.push({
+            date: cur,
+            incomeTotal: 0, cashOutTotal: 0, cardChargeTotal: 0, cardDueTotal: 0,
+            incomeItems: [], cashOutItems: [], cardChargeItems: [], cardDueItems: [],
+            cashBalance: 0, netBalance: 0, unpaidCardDebt: 0,
+          });
+          cur = addDaysYMD(cur, 1);
+          safetyCap++;
+        }
+
+        const cardsMap = {};
+        dataState.cards.forEach(c => { cardsMap[c.id] = c; });
+
+        const cardBills = {};
+        function addCardCharge(cardId, chargeDate, amount, label, isInitial = false, forcedStmtDate = null, forcedDueDate = null) {
+          if (amount <= 0) return;
+          const card = cardsMap[cardId];
+          if (!card) return;
+          const stmtDate = forcedStmtDate || getStatementDateForTx(chargeDate, card.statementDay);
+          const dueDate = forcedDueDate || getDueDateForStatement(stmtDate, card);
+          const key = `${cardId}|${dueDate}`;
+          if (!cardBills[key]) cardBills[key] = { cardId, cardName: card.name, stmtDate, dueDate, amount: 0, items: [] };
+          cardBills[key].amount += amount;
+          cardBills[key].items.push({ date: chargeDate, label, amount, isInitial });
+          if (!isInitial && dayIndexByYMD[chargeDate] !== undefined) {
+            const dObj = days[dayIndexByYMD[chargeDate]];
+            dObj.cardChargeTotal += amount;
+            dObj.cardChargeItems.push({ label, cardName: card.name, amount, dueDate });
+          }
+        }
+
+        let initialCardDebt = 0;
+        dataState.cards.forEach(card => {
+          const sched = getInitialCardSchedule(card, startYMD);
+          const billed = Math.max(0, Number(card.billedUnpaid) || 0);
+          const unbilled = Math.max(0, Number(card.unbilledCurrent) || 0);
+          initialCardDebt += billed + unbilled;
+          if (billed > 0) addCardCharge(card.id, startYMD, billed, '期初已出月結單未還卡數', true, sched.prevStmt, sched.billedDueDate);
+          if (unbilled > 0) addCardCharge(card.id, startYMD, unbilled, '期初今期未截數簽賬', true, sched.currStmt, sched.unbilledDueDate);
+        });
+
+        const enabledMonthlyIncomes = dataState.incomes.filter(i => i.enabled && i.type === 'monthly');
+        const incomeDelta = Number(dataState.settings.incomeDelta) || 0;
+        const primaryPayDay = enabledMonthlyIncomes.length > 0 ? clamp(Number(enabledMonthlyIncomes[0].payDay) || 28, 1, 31) : 28;
+
+        const ymList = [];
+        const ymSeen = {};
+        days.forEach(d => { const ym = ymOf(d.date); if (!ymSeen[ym]) { ymSeen[ym] = true; ymList.push(ym); } });
+
+        ymList.forEach(ym => {
+          const [y, m] = ym.split('-').map(Number);
+          const dim = daysInMonth(y, m);
+          dataState.incomes.forEach(inc => {
+            if (!inc.enabled || inc.type !== 'monthly') return;
+            if (inc.startMonth && ym < inc.startMonth) return;
+            if (inc.endMonth && ym > inc.endMonth) return;
+            const idx = dayIndexByYMD[formatYMD(y, m, Math.min(clamp(Number(inc.payDay) || 28, 1, 31), dim))];
+            if (idx !== undefined && Number(inc.amount) > 0) {
+              days[idx].incomeTotal += Number(inc.amount);
+              days[idx].incomeItems.push({ label: inc.name, amount: Number(inc.amount) });
+            }
+          });
+          if (incomeDelta !== 0) {
+            const idx = dayIndexByYMD[formatYMD(y, m, Math.min(primaryPayDay, dim))];
+            if (idx !== undefined) {
+              days[idx].incomeTotal += incomeDelta;
+              days[idx].incomeItems.push({ label: incomeDelta > 0 ? '滑竿模擬：每月加薪／額外收入' : '滑竿模擬：每月收入減少', amount: incomeDelta });
+            }
+          }
+          dataState.fixedExpenses.forEach(exp => {
+            if (!exp.enabled) return;
+            if (exp.startMonth && ym < exp.startMonth) return;
+            if (exp.endMonth && ym > exp.endMonth) return;
+            const ymd = formatYMD(y, m, Math.min(clamp(Number(exp.dayOfMonth) || 1, 1, 31), dim));
+            const idx = dayIndexByYMD[ymd];
+            const amt = Math.max(0, Number(exp.amount) || 0);
+            if (idx !== undefined && amt > 0) {
+              if (exp.paymentMethod === 'cash' || !cardsMap[exp.paymentMethod]) {
+                days[idx].cashOutTotal += amt;
+                days[idx].cashOutItems.push({ label: exp.name, tag: '固定支出', amount: amt });
+              } else {
+                addCardCharge(exp.paymentMethod, ymd, amt, `固定：${exp.name}`);
+              }
+            }
+          });
+        });
+
+        dataState.incomes.forEach(inc => {
+          if (!inc.enabled || inc.type !== 'one_off') return;
+          const idx = dayIndexByYMD[inc.date];
+          const amt = Number(inc.amount) || 0;
+          if (idx !== undefined && amt !== 0) {
+            days[idx].incomeTotal += amt;
+            days[idx].incomeItems.push({ label: inc.name, amount: amt });
+          }
+        });
+
+        dataState.futureBudgets.forEach(fb => {
+          if (!fb.enabled) return;
+          const idx = dayIndexByYMD[fb.date];
+          const amt = Math.max(0, Number(fb.amount) || 0);
+          if (idx !== undefined && amt > 0) {
+            if (fb.paymentMethod === 'cash' || !cardsMap[fb.paymentMethod]) {
+              days[idx].cashOutTotal += amt;
+              days[idx].cashOutItems.push({ label: fb.name, tag: '未來預算', amount: amt });
+            } else {
+              addCardCharge(fb.paymentMethod, fb.date, amt, `預算：${fb.name}`);
+            }
+          }
+        });
+
+        const simTxExpenseByYM = {};
+        (dataState.transactions || []).forEach(tx => {
+          const idx = dayIndexByYMD[tx.date];
+          const amt = Math.max(0, Number(tx.amount) || 0);
+          if (idx === undefined || amt <= 0) return;
+          if (tx.type === 'income') {
+            days[idx].incomeTotal += amt;
+            days[idx].incomeItems.push({ label: `記賬：${tx.name}`, amount: amt });
+          } else {
+            const ym = ymOf(tx.date);
+            simTxExpenseByYM[ym] = (simTxExpenseByYM[ym] || 0) + amt;
+            if (tx.paymentMethod === 'cash' || !cardsMap[tx.paymentMethod]) {
+              days[idx].cashOutTotal += amt;
+              days[idx].cashOutItems.push({ label: `${tx.name}（${tx.category || '其他'}）`, tag: '記賬', amount: amt });
+            } else {
+              addCardCharge(tx.paymentMethod, tx.date, amt, `記賬：${tx.name}`);
+            }
+          }
+        });
+
+        const varMonthly = Math.max(0, Number(dataState.settings.variableMonthly) || 0);
+        const varMethod = dataState.settings.variablePaymentMethod || 'cash';
+        const deductTx = dataState.settings.deductTxFromVariableBudget !== false;
+        if (varMonthly > 0) {
+          const daysByYM = {};
+          days.forEach(dObj => { const ym = ymOf(dObj.date); if (!daysByYM[ym]) daysByYM[ym] = []; daysByYM[ym].push(dObj); });
+          Object.keys(daysByYM).forEach(ym => {
+            const group = daysByYM[ym];
+            const [y, m] = ym.split('-').map(Number);
+            const prorated = varMonthly * (group.length / daysInMonth(y, m));
+            const remaining = Math.max(0, prorated - (deductTx ? (simTxExpenseByYM[ym] || 0) : 0));
+            if (remaining <= 0) return;
+            const perDay = remaining / group.length;
+            group.forEach(dObj => {
+              if (varMethod === 'cash' || !cardsMap[varMethod]) {
+                dObj.cashOutTotal += perDay;
+                dObj.cashOutItems.push({ label: '日常浮動預算（餘額估算）', tag: '日常', amount: perDay, isVariable: true });
+              } else {
+                addCardCharge(varMethod, dObj.date, perDay, '日常浮動消費');
+              }
+            });
+          });
+        }
+
+        const billList = Object.values(cardBills).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+        billList.forEach(bill => {
+          const idx = dayIndexByYMD[bill.dueDate];
+          if (idx !== undefined && bill.amount > 0) {
+            days[idx].cardDueTotal += bill.amount;
+            days[idx].cardDueItems.push({ cardId: bill.cardId, cardName: bill.cardName, stmtDate: bill.stmtDate, dueDate: bill.dueDate, amount: bill.amount });
+          }
+        });
+
+        let cash = Number(dataState.settings.initialSavings) || 0;
+        let debt = initialCardDebt;
+        const safetyBuffer = Math.max(0, Number(dataState.settings.safetyBuffer) || 0);
+        let minCash = Infinity, minCashDate = startYMD, minCashIndex = 0, riskDaysCount = 0, negativeDaysCount = 0;
+
+        days.forEach((dObj, i) => {
+          cash = cash + dObj.incomeTotal - dObj.cashOutTotal - dObj.cardDueTotal;
+          debt = Math.max(0, debt + dObj.cardChargeTotal - dObj.cardDueTotal);
+          dObj.cashBalance = cash;
+          dObj.unpaidCardDebt = debt;
+          dObj.netBalance = cash - debt;
+          if (cash < minCash) { minCash = cash; minCashDate = dObj.date; minCashIndex = i; }
+          if (cash < safetyBuffer) riskDaysCount++;
+          if (cash < 0) negativeDaysCount++;
+        });
+
+        const next30Limit = addDaysYMD(startYMD, 30);
+        const next30CardTotal = billList.filter(b => b.dueDate >= startYMD && b.dueDate <= next30Limit).reduce((s, b) => s + b.amount, 0);
+        const nextBill = billList.find(b => b.dueDate >= startYMD) || null;
+
+        return {
+          startYMD, endYMD, days, billList,
+          initialSavings: Number(dataState.settings.initialSavings) || 0,
+          initialNet: (Number(dataState.settings.initialSavings) || 0) - initialCardDebt,
+          todayCash: days[0]?.cashBalance ?? (Number(dataState.settings.initialSavings) || 0),
+          endCash: days[days.length - 1]?.cashBalance ?? 0,
+          endNet: days[days.length - 1]?.netBalance ?? 0,
+          minCash, minCashDate, minCashIndex, riskDaysCount, negativeDaysCount, next30CardTotal, nextBill,
+        };
+      }
+
+      // ============================================================
+      // 6. CANVAS CHART
+      // ============================================================
+      function cssVar(name, fallback) {
+        return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+      }
+      function colorWithAlpha(colorStr, alpha) {
+        const c = document.createElement('canvas'); c.width = 1; c.height = 1;
+        const ctx = c.getContext('2d'); ctx.fillStyle = colorStr; ctx.fillRect(0, 0, 1, 1);
+        const d = ctx.getImageData(0, 0, 1, 1).data;
+        return `rgba(${d[0]}, ${d[1]}, ${d[2]}, ${alpha})`;
+      }
+
+      let chartGeom = null;
+
+      function drawChart() {
+        const canvas = document.getElementById('cashflowCanvas');
+        const wrap = document.getElementById('chartWrap');
+        if (!canvas || !wrap || !currentSim) return;
+        const rect = wrap.getBoundingClientRect();
+        if (rect.width < 10 || rect.height < 10) return;
+
+        const width = Math.floor(rect.width);
+        const height = Math.floor(rect.height);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${height}px`;
+
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+
+        const colCash = cssVar('--chart-1', '#2563eb');
+        const colNet = cssVar('--chart-2', '#10b981');
+        const colWarn = cssVar('--warning', '#f59e0b');
+        const colErr = cssVar('--error', '#ef4444');
+        const colBorder = cssVar('--border', '#d4d4d8');
+        const colMuted = cssVar('--muted-foreground', '#71717a');
+        const colFg = cssVar('--foreground', '#18181b');
+        const colCard = cssVar('--card', '#ffffff');
+
+        document.getElementById('legendCashDot').style.backgroundColor = colCash;
+        document.getElementById('legendNetDot').style.backgroundColor = colNet;
+        document.getElementById('legendBaseDot').style.borderColor = colMuted;
+        document.getElementById('legendBufDot').style.borderColor = colWarn;
+
+        const days = currentSim.days;
+        const showBase = state.settings.showBaseline && baselineSim && baselineSim.days.length === days.length;
+        const buffer = Math.max(0, Number(state.settings.safetyBuffer) || 0);
+        const pad = { top: 18, right: 14, bottom: 30, left: width < 440 ? 52 : 64 };
+        const plotW = Math.max(10, width - pad.left - pad.right);
+        const plotH = Math.max(10, height - pad.top - pad.bottom);
+
+        let minVal = buffer, maxVal = buffer;
+        for (let i = 0; i < days.length; i++) {
+          const d = days[i];
+          if (d.cashBalance < minVal) minVal = d.cashBalance;
+          if (d.cashBalance > maxVal) maxVal = d.cashBalance;
+          if (d.netBalance < minVal) minVal = d.netBalance;
+          if (d.netBalance > maxVal) maxVal = d.netBalance;
+          if (showBase) {
+            const bc = baselineSim.days[i].cashBalance;
+            if (bc < minVal) minVal = bc;
+            if (bc > maxVal) maxVal = bc;
+          }
+        }
+        if (minVal > 0 && minVal < maxVal * 0.25) minVal = 0;
+        const span = Math.max(10000, maxVal - minVal);
+        const yMin = minVal - span * 0.08;
+        const yMax = maxVal + span * 0.1;
+
+        const xOf = (idx) => pad.left + (days.length <= 1 ? 0 : (idx / (days.length - 1)) * plotW);
+        const yOf = (val) => pad.top + ((yMax - val) / (yMax - yMin)) * plotH;
+        chartGeom = { pad, plotW, plotH, xOf, yOf, count: days.length };
+
+        ctx.font = '12px -apple-system, system-ui, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (let t = 0; t <= 5; t++) {
+          const v = yMin + ((yMax - yMin) * t) / 5;
+          const y = yOf(v);
+          ctx.strokeStyle = colorWithAlpha(colBorder, 0.55);
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + plotW, y); ctx.stroke();
+          ctx.fillStyle = colMuted;
+          ctx.fillText(fmtCompactHKD(v), pad.left - 8, y);
+        }
+
+        if (yMin < 0) {
+          const yZero = clamp(yOf(0), pad.top, pad.top + plotH);
+          ctx.fillStyle = colorWithAlpha(colErr, 0.09);
+          ctx.fillRect(pad.left, yZero, plotW, pad.top + plotH - yZero);
+          ctx.strokeStyle = colorWithAlpha(colErr, 0.8);
+          ctx.lineWidth = 1.25; ctx.setLineDash([4, 4]);
+          ctx.beginPath(); ctx.moveTo(pad.left, yZero); ctx.lineTo(pad.left + plotW, yZero); ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        if (buffer > 0 && buffer >= yMin && buffer <= yMax) {
+          const yBuf = yOf(buffer);
+          ctx.strokeStyle = colorWithAlpha(colWarn, 0.85);
+          ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]);
+          ctx.beginPath(); ctx.moveTo(pad.left, yBuf); ctx.lineTo(pad.left + plotW, yBuf); ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = colMuted;
+        const maxX = width < 440 ? 5 : 8;
+        const step = Math.max(1, Math.floor((days.length - 1) / (maxX - 1)));
+        let lastX = -999;
+        for (let i = 0; i < days.length; i += step) {
+          const x = xOf(i);
+          if (x - lastX < 46) continue;
+          lastX = x;
+          const [y, m, d] = parseYMD(days[i].date);
+          ctx.fillText(state.settings.horizonMonths <= 6 ? `${m}/${d}` : `${y % 100}/${pad2(m)}`, x, pad.top + plotH + 9);
+        }
+
+        const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + plotH);
+        grad.addColorStop(0, colorWithAlpha(colCash, 0.18));
+        grad.addColorStop(1, colorWithAlpha(colCash, 0.01));
+        ctx.beginPath();
+        for (let i = 0; i < days.length; i++) { const x = xOf(i), y = yOf(days[i].cashBalance); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+        ctx.lineTo(xOf(days.length - 1), pad.top + plotH); ctx.lineTo(xOf(0), pad.top + plotH); ctx.closePath();
+        ctx.fillStyle = grad; ctx.fill();
+
+        if (showBase) {
+          ctx.beginPath();
+          for (let i = 0; i < days.length; i++) { const x = xOf(i), y = yOf(baselineSim.days[i].cashBalance); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+          ctx.strokeStyle = colorWithAlpha(colMuted, 0.75); ctx.lineWidth = 1.75; ctx.setLineDash([6, 5]); ctx.stroke(); ctx.setLineDash([]);
+        }
+
+        ctx.beginPath();
+        for (let i = 0; i < days.length; i++) { const x = xOf(i), y = yOf(days[i].netBalance); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+        ctx.strokeStyle = colNet; ctx.lineWidth = 2; ctx.stroke();
+
+        ctx.beginPath();
+        for (let i = 0; i < days.length; i++) { const x = xOf(i), y = yOf(days[i].cashBalance); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+        ctx.strokeStyle = colCash; ctx.lineWidth = 2.5; ctx.stroke();
+
+        if (currentSim.minCash < buffer) {
+          ctx.beginPath(); ctx.arc(xOf(currentSim.minCashIndex), yOf(currentSim.minCash), 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = currentSim.minCash < 0 ? colErr : colWarn; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = colCard; ctx.stroke();
+        }
+
+        const pinIdx = clamp(selectedDayIndex, 0, days.length - 1);
+        const px = xOf(pinIdx);
+        ctx.strokeStyle = colorWithAlpha(colFg, 0.28); ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
+        ctx.beginPath(); ctx.moveTo(px, pad.top); ctx.lineTo(px, pad.top + plotH); ctx.stroke(); ctx.setLineDash([]);
+
+        const focusIdx = hoveredDayIndex >= 0 ? hoveredDayIndex : pinIdx;
+        const fx = xOf(focusIdx), fd = days[focusIdx];
+        if (hoveredDayIndex >= 0) {
+          ctx.strokeStyle = colorWithAlpha(colFg, 0.45); ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(fx, pad.top); ctx.lineTo(fx, pad.top + plotH); ctx.stroke();
+        }
+        [{ y: yOf(fd.netBalance), c: colNet }, { y: yOf(fd.cashBalance), c: colCash }].forEach(pt => {
+          ctx.beginPath(); ctx.arc(fx, pt.y, 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = pt.c; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = colCard; ctx.stroke();
+        });
+      }
+
+      function updateChartTooltip(idx, clientX) {
+        const tip = document.getElementById('chartTooltip');
+        const wrap = document.getElementById('chartWrap');
+        if (idx < 0 || !currentSim || !currentSim.days[idx]) { tip.classList.add('hidden'); return; }
+        const d = currentSim.days[idx];
+        const baseD = (state.settings.showBaseline && baselineSim && baselineSim.days[idx]) ? baselineSim.days[idx] : null;
+        const diff = baseD ? d.cashBalance - baseD.cashBalance : 0;
+        let ev = '';
+        if (d.incomeTotal !== 0) ev += `<div class="flex justify-between gap-2 text-success"><span>收入</span><span>${fmtHKD(d.incomeTotal, true)}</span></div>`;
+        if (d.cardDueTotal > 0) ev += `<div class="flex justify-between gap-2 text-error"><span class="truncate">還卡數 (${escapeHtml(d.cardDueItems.map(c => c.cardName).join('、'))})</span><span>-${fmtHKD(d.cardDueTotal)}</span></div>`;
+        if (d.cashOutTotal > 0) ev += `<div class="flex justify-between gap-2 text-muted"><span>現金支出</span><span>-${fmtHKD(d.cashOutTotal)}</span></div>`;
+        if (d.cardChargeTotal > 0) ev += `<div class="flex justify-between gap-2 text-warning"><span>當日簽卡</span><span>${fmtHKD(d.cardChargeTotal)}</span></div>`;
+
+        tip.innerHTML = `
+          <div class="flex justify-between font-semibold" style="padding-bottom:5px;margin-bottom:5px;border-bottom:1px solid var(--card-border);">
+            <span>${d.date}</span><span class="text-muted font-medium">${weekdayHK(d.date)}</span>
+          </div>
+          <div class="stack-2" style="font-size:12px;">
+            <div class="flex justify-between gap-2"><span class="text-muted">銀行現金</span><strong>${fmtHKD(d.cashBalance)}</strong></div>
+            <div class="flex justify-between gap-2"><span class="text-muted">真實淨結餘</span><span class="font-semibold">${fmtHKD(d.netBalance)}</span></div>
+            ${baseD && Math.abs(diff) >= 1 ? `<div class="flex justify-between gap-2"><span class="text-muted">比基準</span><span class="font-semibold ${diff >= 0 ? 'text-success' : 'text-error'}">${fmtHKD(diff, true)}</span></div>` : ''}
+          </div>
+          ${ev ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--card-border);">${ev}</div>` : ''}
+        `;
+        tip.classList.remove('hidden');
+        const wrapRect = wrap.getBoundingClientRect();
+        const tipW = tip.offsetWidth || 220;
+        let left = (clientX - wrapRect.left) + 14;
+        if (left + tipW > wrapRect.width - 8) left = (clientX - wrapRect.left) - tipW - 14;
+        tip.style.left = `${Math.max(8, left)}px`;
+        tip.style.top = `10px`;
+      }
+
+      // ============================================================
+      // 7. PAGE NAVIGATION & UI RENDERING
+      // ============================================================
+      const PAGE_META = {
+        ledger: { title: '日常記賬', sub: '即時記錄現金與信用卡消費，自動同步 Google Sheet' },
+        analytics: { title: '圖表與預算模擬', sub: '拉動滑竿實時查看每日現金水位、淨結餘走勢與找數日程' },
+        settings: { title: '預算與帳戶設定', sub: 'Google Sheets 自動同步、信用卡截數日、固定支出及收入設定' },
+      };
+
+      function switchPage(pageId) {
+        activePage = pageId;
+        document.querySelectorAll('.app-page').forEach(sec => sec.classList.toggle('hidden', sec.id !== `page-${pageId}`));
+        const meta = PAGE_META[pageId] || PAGE_META.ledger;
+        document.getElementById('topPageTitle').textContent = meta.title;
+        document.getElementById('topPageSub').textContent = meta.sub;
+        document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.toggle('is-active', btn.dataset.page === pageId));
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        if (pageId === 'analytics') requestAnimationFrame(() => drawChart());
+      }
+
+      function renderSettingsSubtabs() {
+        document.querySelectorAll('.subtab-btn').forEach(btn => btn.classList.toggle('is-active', btn.dataset.stab === activeSettingsTab));
+        document.querySelectorAll('.spanel').forEach(p => p.classList.toggle('hidden', p.id !== `spanel-${activeSettingsTab}`));
+      }
+
+      function renderAnalyticsSubtabs() {
+        document.querySelectorAll('.analytics-sub-btn').forEach(btn => btn.classList.toggle('is-active', btn.dataset.subview === activeAnalyticsSub));
+        document.getElementById('subview-daily').classList.toggle('hidden', activeAnalyticsSub !== 'daily');
+        document.getElementById('subview-bills').classList.toggle('hidden', activeAnalyticsSub !== 'bills');
+      }
+
+      function paymentMethodLabel(pm) {
+        if (pm === 'cash') return '現金 / 轉數快';
+        const c = state.cards.find(x => x.id === pm);
+        return c ? c.name : '現金 / 轉數快';
+      }
+      function paymentBadgeHtml(pm) {
+        if (pm === 'cash') return `<span class="pill">現金</span>`;
+        const c = state.cards.find(x => x.id === pm);
+        return `<span class="pill pill-outline">💳 ${escapeHtml(c ? c.name : '現金')}</span>`;
+      }
+
+      function renderHorizonButtons() {
+        document.querySelectorAll('.horizon-btn').forEach(btn => btn.classList.toggle('is-active', Number(btn.dataset.months) === Number(state.settings.horizonMonths)));
+        document.getElementById('horizonRangeLabel').textContent = `${currentSim.startYMD} 至 ${currentSim.endYMD}（${currentSim.days.length} 日）`;
+      }
+
+      function renderKPIs() {
+        document.getElementById('ledgerTodayCash').textContent = fmtHKD(currentSim.todayCash);
+        document.getElementById('ledgerNext30Card').textContent = fmtHKD(currentSim.next30CardTotal);
+
+        const endCashEl = document.getElementById('kpiEndCash');
+        const endCashDiffEl = document.getElementById('kpiEndCashDiff');
+        endCashEl.textContent = fmtHKD(currentSim.endCash);
+        endCashEl.style.color = currentSim.endCash < 0 ? 'var(--error)' : 'var(--foreground)';
+
+        const baseDiff = baselineSim ? currentSim.endCash - baselineSim.endCash : 0;
+        if (Math.abs(baseDiff) < 1) {
+          endCashDiffEl.textContent = '與基準方案相同';
+          endCashDiffEl.style.color = 'var(--muted-foreground)';
+        } else {
+          endCashDiffEl.textContent = `比基準${baseDiff > 0 ? '多儲' : '少儲'} ${fmtHKD(baseDiff, true)}`;
+          endCashDiffEl.style.color = baseDiff > 0 ? 'var(--success)' : 'var(--error)';
+        }
+
+        document.getElementById('kpiEndNet').textContent = fmtHKD(currentSim.endNet);
+        const netDelta = currentSim.endNet - currentSim.initialNet;
+        const ng = document.getElementById('kpiNetGrowth');
+        ng.textContent = `期內淨變動 ${fmtHKD(netDelta, true)}`;
+        ng.style.color = netDelta >= 0 ? 'var(--success)' : 'var(--error)';
+
+        const minCashEl = document.getElementById('kpiMinCash');
+        const minCashDateEl = document.getElementById('kpiMinCashDate');
+        minCashEl.textContent = fmtHKD(currentSim.minCash);
+        const buf = Number(state.settings.safetyBuffer) || 0;
+        if (currentSim.minCash < 0) {
+          minCashEl.style.color = 'var(--error)';
+          minCashDateEl.textContent = `⚠️ ${currentSim.minCashDate} 透支`;
+          minCashDateEl.style.color = 'var(--error)';
+        } else if (currentSim.minCash < buf) {
+          minCashEl.style.color = 'var(--warning)';
+          minCashDateEl.textContent = `⚠️ ${currentSim.minCashDate} 低於警戒線`;
+          minCashDateEl.style.color = 'var(--warning)';
+        } else {
+          minCashEl.style.color = 'var(--success)';
+          minCashDateEl.textContent = `健康水位（${currentSim.minCashDate}）`;
+          minCashDateEl.style.color = 'var(--muted-foreground)';
+        }
+
+        document.getElementById('kpiNext30Card').textContent = fmtHKD(currentSim.next30CardTotal);
+        document.getElementById('kpiNextDueInfo').textContent = currentSim.nextBill ? `下期：${currentSim.nextBill.dueDate} ${currentSim.nextBill.cardName}` : '未來暫無待還卡數';
+
+        const banner = document.getElementById('riskAlertBanner');
+        if (currentSim.negativeDaysCount > 0) {
+          banner.classList.remove('hidden');
+          banner.style.borderColor = 'var(--error)';
+          banner.style.color = 'var(--error)';
+          banner.innerHTML = `<span><strong>現金流預警：</strong>共有 <strong>${currentSim.negativeDaysCount} 日</strong> 跌穿 HK$0（最低 ${fmtHKD(currentSim.minCash)}，${currentSim.minCashDate}）。</span><button type="button" id="jumpMinDayBtn" class="btn-link font-semibold" style="color:var(--error);">檢視當日</button>`;
+          document.getElementById('jumpMinDayBtn').onclick = () => { selectedDayIndex = currentSim.minCashIndex; renderInspector(); drawChart(); };
+        } else if (currentSim.riskDaysCount > 0) {
+          banner.classList.remove('hidden');
+          banner.style.borderColor = 'var(--warning)';
+          banner.style.color = 'var(--warning)';
+          banner.innerHTML = `<span><strong>水位提醒：</strong>共有 <strong>${currentSim.riskDaysCount} 日</strong> 低於警戒線 ${fmtHKD(buf)}（最低 ${fmtHKD(currentSim.minCash)}，${currentSim.minCashDate}）。</span><button type="button" id="jumpMinDayBtn" class="btn-link font-semibold" style="color:var(--warning);">檢視當日</button>`;
+          document.getElementById('jumpMinDayBtn').onclick = () => { selectedDayIndex = currentSim.minCashIndex; renderInspector(); drawChart(); };
+        } else {
+          banner.classList.add('hidden');
+        }
+      }
+
+      function syncSlidersAndSettingsUI() {
+        const s = state.settings;
+        const slSav = document.getElementById('sliderSavings');
+        if (s.initialSavings > Number(slSav.max)) slSav.max = Math.ceil(s.initialSavings / 50000) * 50000;
+        document.getElementById('inputSavings').value = s.initialSavings;
+        slSav.value = s.initialSavings;
+        document.getElementById('setSavings').value = s.initialSavings;
+
+        const slBuf = document.getElementById('sliderBuffer');
+        if (s.safetyBuffer > Number(slBuf.max)) slBuf.max = Math.ceil(s.safetyBuffer / 50000) * 50000;
+        document.getElementById('inputBuffer').value = s.safetyBuffer;
+        slBuf.value = s.safetyBuffer;
+        document.getElementById('setBuffer').value = s.safetyBuffer;
+
+        document.getElementById('inputIncomeDelta').value = s.incomeDelta;
+        document.getElementById('sliderIncomeDelta').value = clamp(s.incomeDelta, -15000, 30000);
+        const baseMonthlyInc = state.incomes.filter(i => i.enabled && i.type === 'monthly').reduce((a, i) => a + (Number(i.amount) || 0), 0);
+        document.getElementById('incomeDeltaHint').textContent = `模擬每月固定收入：${fmtHKD(baseMonthlyInc + (Number(s.incomeDelta) || 0))}（原定 ${fmtHKD(baseMonthlyInc)}）`;
+
+        const slVar = document.getElementById('sliderVarMonthly');
+        if (s.variableMonthly > Number(slVar.max)) slVar.max = Math.ceil(s.variableMonthly / 10000) * 10000;
+        document.getElementById('inputVarMonthly').value = s.variableMonthly;
+        slVar.value = s.variableMonthly;
+        document.getElementById('setVarMonthly').value = s.variableMonthly;
+        document.getElementById('varDailyHint').textContent = `約 ${fmtHKD((s.variableMonthly || 0) / 30)} / 日`;
+
+        const opts = [{ id: 'cash', label: '現金 / 轉數快' }].concat(state.cards.map(c => ({ id: c.id, label: `💳 ${c.name}` })));
+        if (!opts.some(o => o.id === s.variablePaymentMethod)) s.variablePaymentMethod = 'cash';
+        const optHtml = opts.map(o => `<option value="${escapeHtml(o.id)}">${escapeHtml(o.label)}</option>`).join('');
+        ['selectVarMethod', 'setVarMethod'].forEach(id => { const el = document.getElementById(id); el.innerHTML = optHtml; el.value = s.variablePaymentMethod; });
+
+        document.getElementById('toggleBaseline').checked = !!s.showBaseline;
+
+        const isDiff = baselineSim && Math.abs(currentSim.endCash - baselineSim.endCash) >= 1;
+        const badge = document.getElementById('simStatusBadge');
+        badge.textContent = isDiff ? '模擬變動中' : '與基準一致';
+        badge.style.color = isDiff ? 'var(--primary)' : 'var(--muted-foreground)';
+        badge.style.fontWeight = isDiff ? '600' : '400';
+
+        // Sync Cloud config inputs
+        document.getElementById('cfgScriptUrl').value = cloudCfg.scriptUrl || '';
+        document.getElementById('cfgSyncToken').value = cloudCfg.syncToken || '';
+        document.getElementById('cfgAutoSync').checked = cloudCfg.autoSync !== false;
+
+        const list = document.getElementById('quickFutureList');
+        if (state.futureBudgets.length === 0) {
+          list.innerHTML = `<div class="text-xs text-muted">未設定未來預算，可到「設定」頁新增。</div>`;
+        } else {
+          list.innerHTML = state.futureBudgets.map(fb => {
+            const maxSlider = Math.max(50000, Math.ceil((fb.amount || 1000) / 10000) * 10000 * 1.5);
+            return `
+              <div class="surface-sub card-pad-sm stack-2 ${fb.enabled ? '' : 'opacity-dim'}">
+                <div class="flex items-center justify-between gap-2 text-xs">
+                  <label class="flex items-center gap-2 min-w-0" style="cursor:pointer;">
+                    <input type="checkbox" data-qf-toggle="${escapeHtml(fb.id)}" ${fb.enabled ? 'checked' : ''} />
+                    <span class="font-medium truncate">${escapeHtml(fb.name)}</span>
+                  </label>
+                  <span class="font-semibold shrink-0">${fmtHKD(fb.amount)}</span>
+                </div>
+                <input type="range" min="0" max="${maxSlider}" step="500" value="${fb.amount}" data-qf-slider="${escapeHtml(fb.id)}" />
+              </div>
+            `;
+          }).join('');
+          list.querySelectorAll('[data-qf-toggle]').forEach(el => el.addEventListener('change', (e) => {
+            const item = state.futureBudgets.find(x => x.id === e.target.dataset.qfToggle);
+            if (item) { item.enabled = e.target.checked; recalculateAndRender(); }
+          }));
+          list.querySelectorAll('[data-qf-slider]').forEach(el => el.addEventListener('input', (e) => {
+            const item = state.futureBudgets.find(x => x.id === e.target.dataset.qfSlider);
+            if (item) { item.amount = Number(e.target.value) || 0; item.enabled = true; recalculateAndRender(true); }
+          }));
+        }
+      }
+
+      function renderInspector() {
+        const idx = clamp(selectedDayIndex, 0, currentSim.days.length - 1);
+        selectedDayIndex = idx;
+        const d = currentSim.days[idx];
+        document.getElementById('inspectorDateBadge').textContent = `${d.date}（${weekdayHK(d.date)}）`;
+        const prevCash = idx > 0 ? currentSim.days[idx - 1].cashBalance : currentSim.initialSavings;
+        const dayCashDelta = d.cashBalance - prevCash;
+
+        const rows = [];
+        d.incomeItems.forEach(it => rows.push(`<div class="flex items-center justify-between gap-2" style="padding:6px 0;border-bottom:1px solid var(--card-border);"><span class="min-w-0 truncate"><strong class="text-success" style="margin-right:6px;">收入</strong>${escapeHtml(it.label)}</span><strong class="text-success shrink-0">${fmtHKD(it.amount, true)}</strong></div>`));
+        d.cardDueItems.forEach(it => rows.push(`<div class="flex items-center justify-between gap-2" style="padding:6px 0;border-bottom:1px solid var(--card-border);"><span class="min-w-0 truncate"><strong class="text-error" style="margin-right:6px;">還卡數</strong>${escapeHtml(it.cardName)}（截數 ${it.stmtDate}）</span><strong class="text-error shrink-0">-${fmtHKD(it.amount)}</strong></div>`));
+        d.cashOutItems.forEach(it => rows.push(`<div class="flex items-center justify-between gap-2" style="padding:6px 0;border-bottom:1px solid var(--card-border);"><span class="min-w-0 truncate"><strong class="text-muted" style="margin-right:6px;">${escapeHtml(it.tag)}</strong>${escapeHtml(it.label)}</span><strong class="shrink-0">-${fmtHKD(it.amount)}</strong></div>`));
+        d.cardChargeItems.forEach(it => rows.push(`<div class="flex items-center justify-between gap-2" style="padding:6px 0;border-bottom:1px solid var(--card-border);"><span class="min-w-0 truncate text-muted"><strong class="text-warning" style="margin-right:6px;">簽卡</strong>${escapeHtml(it.label)}（${escapeHtml(it.cardName)} → ${it.dueDate}）</span><span class="text-warning font-medium shrink-0">${fmtHKD(it.amount)}</span></div>`));
+
+        document.getElementById('inspectorBody').innerHTML = `
+          <div class="grid grid-kpi gap-2" style="margin-bottom:10px;">
+            <div class="surface-sub" style="padding:8px 10px;"><div class="text-muted">當日現金結餘</div><div class="text-sm font-bold" style="margin-top:2px;">${fmtHKD(d.cashBalance)}</div></div>
+            <div class="surface-sub" style="padding:8px 10px;"><div class="text-muted">當日現金變動</div><div class="text-sm font-bold ${dayCashDelta >= 0 ? 'text-success' : 'text-error'}" style="margin-top:2px;">${fmtHKD(dayCashDelta, true)}</div></div>
+            <div class="surface-sub" style="padding:8px 10px;"><div class="text-muted">累積未還卡數</div><div class="text-sm font-bold" style="margin-top:2px;">${fmtHKD(d.unpaidCardDebt)}</div></div>
+            <div class="surface-sub" style="padding:8px 10px;"><div class="text-muted">真實淨結餘</div><div class="text-sm font-bold" style="margin-top:2px;">${fmtHKD(d.netBalance)}</div></div>
+          </div>
+          ${rows.length > 0 ? rows.join('') : `<div class="text-muted" style="padding:4px 0;">當日沒有收支或卡數變動。</div>`}
+        `;
+      }
+
+      function renderTransactionsPage() {
+        const cardsMap = {};
+        state.cards.forEach(c => { cardsMap[c.id] = c; });
+        const txs = state.transactions || [];
+        const startYMD = state.settings.startDate || todayYMD();
+        const currentYM = ymOf(startYMD);
+
+        const qDate = document.getElementById('qTxDate');
+        if (qDate && !qDate.value) qDate.value = startYMD;
+
+        const qMethod = document.getElementById('qTxMethod');
+        const prevQ = qMethod.value || state.settings.variablePaymentMethod || 'cash';
+        const pmQuickOpts = [{ id: 'cash', label: '現金 / 轉數快' }].concat(state.cards.map(c => ({ id: c.id, label: `💳 ${c.name}` })));
+        qMethod.innerHTML = pmQuickOpts.map(o => `<option value="${escapeHtml(o.id)}">${escapeHtml(o.label)}</option>`).join('');
+        qMethod.value = pmQuickOpts.some(o => o.id === prevQ) ? prevQ : 'cash';
+
+        document.getElementById('toggleDeductTx').checked = state.settings.deductTxFromVariableBudget !== false;
+        const curMonthExp = txs.filter(t => t.type !== 'income' && ymOf(t.date) === currentYM).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        document.getElementById('ledgerMonthSpent').textContent = fmtHKD(curMonthExp);
+
+        const monthSel = document.getElementById('txFilterMonth');
+        const prevM = monthSel.value || 'all';
+        const allMonths = Array.from(new Set([currentYM, ...txs.map(t => ymOf(t.date))])).sort().reverse();
+        monthSel.innerHTML = `<option value="all">全部月份</option>` + allMonths.map(m => `<option value="${m}">${m}${m === currentYM ? '（本月）' : ''}</option>`).join('');
+        monthSel.value = (prevM === 'all' || allMonths.includes(prevM)) ? prevM : 'all';
+
+        const methodSel = document.getElementById('txFilterMethod');
+        const prevPM = methodSel.value || 'all';
+        const pmOpts = [{ id: 'all', label: '全部付款方式' }, { id: 'cash', label: '現金 / 轉數快' }].concat(state.cards.map(c => ({ id: c.id, label: `💳 ${c.name}` })));
+        methodSel.innerHTML = pmOpts.map(o => `<option value="${escapeHtml(o.id)}">${escapeHtml(o.label)}</option>`).join('');
+        methodSel.value = pmOpts.some(o => o.id === prevPM) ? prevPM : 'all';
+
+        const focusYM = monthSel.value !== 'all' ? monthSel.value : currentYM;
+        const focusExpenses = txs.filter(t => t.type !== 'income' && ymOf(t.date) === focusYM);
+        const focusExpenseSum = focusExpenses.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const monthlyBudget = Math.max(0, Number(state.settings.variableMonthly) || 0);
+        const pct = monthlyBudget > 0 ? Math.round((focusExpenseSum / monthlyBudget) * 100) : (focusExpenseSum > 0 ? 100 : 0);
+
+        document.getElementById('txMonthProgressTitle').textContent = `${focusYM} 日常預算進度`;
+        if (monthlyBudget > 0) {
+          const rem = monthlyBudget - focusExpenseSum;
+          document.getElementById('txMonthProgressNums').textContent = rem >= 0
+            ? `已記帳 ${fmtHKD(focusExpenseSum)} ／ 預算 ${fmtHKD(monthlyBudget)}（剩餘 ${fmtHKD(rem)}，${pct}%）`
+            : `已記帳 ${fmtHKD(focusExpenseSum)} ／ 預算 ${fmtHKD(monthlyBudget)}（⚠️ 超支 ${fmtHKD(-rem)}，${pct}%）`;
+        } else {
+          document.getElementById('txMonthProgressNums').textContent = `已記帳 ${fmtHKD(focusExpenseSum)}（未設日常預算上限）`;
+        }
+
+        const bar = document.getElementById('txProgressBar');
+        bar.style.width = `${Math.min(100, pct)}%`;
+        bar.style.backgroundColor = pct > 100 ? cssVar('--error', '#dc2626') : (pct >= 80 ? cssVar('--warning', '#d97706') : cssVar('--success', '#16a34a'));
+
+        const catTotals = {};
+        focusExpenses.forEach(t => { const c = t.category || '其他'; catTotals[c] = (catTotals[c] || 0) + (Number(t.amount) || 0); });
+        const catEntries = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+        document.getElementById('txCategoryBreakdown').innerHTML = catEntries.length === 0
+          ? `<span class="text-xs text-muted">該月暫無記帳分類紀錄。</span>`
+          : catEntries.map(([cat, amt]) => `<span class="pill pill-outline"><span>${escapeHtml(cat)}</span><strong>${fmtHKD(amt)}</strong></span>`).join('');
+
+        const fMonth = monthSel.value;
+        const fMethod = methodSel.value;
+        const fCat = document.getElementById('txFilterCategory').value;
+        const qSearch = (document.getElementById('txSearchInput').value || '').trim().toLowerCase();
+
+        const filtered = txs.filter(t => {
+          if (fMonth !== 'all' && ymOf(t.date) !== fMonth) return false;
+          if (fMethod !== 'all' && t.paymentMethod !== fMethod) return false;
+          if (fCat !== 'all' && (t.category || '其他') !== fCat) return false;
+          if (qSearch && !`${t.name || ''} ${t.note || ''} ${t.category || ''}`.toLowerCase().includes(qSearch)) return false;
+          return true;
+        }).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+
+        const filteredExp = filtered.filter(t => t.type !== 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const filteredInc = filtered.filter(t => t.type === 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        document.getElementById('txSummaryCount').textContent = `共 ${filtered.length} 筆｜支出 ${fmtHKD(filteredExp)}${filteredInc > 0 ? `｜收入 ${fmtHKD(filteredInc)}` : ''}`;
+
+        const wrap = document.getElementById('txListWrap');
+        if (filtered.length === 0) {
+          wrap.innerHTML = `<div class="empty-box">暫無符合條件的記賬紀錄，可於上方快速新增。</div>`;
+          return;
+        }
+        wrap.innerHTML = filtered.map(tx => {
+          const isInc = tx.type === 'income';
+          const isPast = tx.date < startYMD;
+          const eff = isInc ? null : getEffectivePaymentDate(tx.date, tx.paymentMethod, cardsMap);
+          let dueNote = '';
+          if (isPast) dueNote = `歷史紀錄`;
+          else if (isInc) dueNote = `入帳日 <button type="button" data-jump-date="${tx.date}" class="btn-link">${tx.date}</button>`;
+          else if (eff.isCard) dueNote = `扣銀行數 <button type="button" data-jump-date="${eff.payDate}" class="btn-link">${eff.payDate}</button>（截數 ${eff.stmtDate}）`;
+          else dueNote = `即時扣現金 <button type="button" data-jump-date="${eff.payDate}" class="btn-link">${eff.payDate}</button>`;
+
+          return `
+            <div class="list-row sm-row text-xs">
+              <div class="min-w-0 stack-2">
+                <div class="flex flex-wrap items-center gap-15">
+                  <span class="font-semibold text-sm">${escapeHtml(tx.name)}</span>
+                  <span class="pill">${escapeHtml(tx.category || '其他')}</span>
+                  ${isInc ? `<span class="pill text-success">收入</span>` : paymentBadgeHtml(tx.paymentMethod)}
+                </div>
+                <div class="flex flex-wrap items-center gap-3 text-muted">
+                  <span>${tx.date}（${weekdayHK(tx.date)}）</span>
+                  <span>${dueNote}</span>
+                  ${tx.note ? `<span>備註：${escapeHtml(tx.note)}</span>` : ''}
+                </div>
+              </div>
+              <div class="list-row-right sm-no-bt">
+                <span class="text-base font-bold ${isInc ? 'text-success' : ''}">${isInc ? '+' : '-'}${fmtHKD(tx.amount)}</span>
+                <div class="flex items-center gap-15">
+                  <button type="button" data-edit-tx="${escapeHtml(tx.id)}" class="btn-ghost btn-sm">編輯</button>
+                  <button type="button" data-del-tx="${escapeHtml(tx.id)}" class="btn-ghost btn-sm btn-danger">刪除</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        wrap.querySelectorAll('[data-edit-tx]').forEach(el => { el.onclick = () => openTxModal(el.dataset.editTx); });
+        wrap.querySelectorAll('[data-del-tx]').forEach(el => { el.onclick = () => { state.transactions = (state.transactions || []).filter(i => i.id !== el.dataset.delTx); recalculateAndRender(); }; });
+        wrap.querySelectorAll('[data-jump-date]').forEach(el => { el.onclick = () => jumpToDate(el.dataset.jumpDate); });
+      }
+
+      function renderCardsSection() {
+        const grid = document.getElementById('cardsGrid');
+        if (state.cards.length === 0) {
+          grid.innerHTML = `<div class="empty-box" style="grid-column:1/-1;">未有信用卡紀錄，點擊上方「新增信用卡」加入。</div>`;
+        } else {
+          grid.innerHTML = state.cards.map(card => {
+            const sched = getInitialCardSchedule(card, state.settings.startDate);
+            const dueRule = card.dueMode === 'days_after' ? `截數日後 ${card.dueDaysAfter} 日還款` : `每月 ${card.dueDay} 號還款`;
+            return `
+              <div class="list-row text-xs">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="text-sm font-semibold truncate">💳 ${escapeHtml(card.name)}</div>
+                    <div class="text-muted" style="margin-top:2px;">每月 ${card.statementDay} 號截數 ｜ ${dueRule}</div>
+                  </div>
+                  <div class="flex items-center gap-15 shrink-0">
+                    <button type="button" data-edit-card="${escapeHtml(card.id)}" class="btn-ghost btn-sm">編輯</button>
+                    <button type="button" data-del-card="${escapeHtml(card.id)}" class="btn-ghost btn-sm btn-danger">刪除</button>
+                  </div>
+                </div>
+                <div class="grid grid-2 gap-2 divider-t">
+                  <div>
+                    <div class="text-muted">已出月結單未還</div>
+                    <div class="text-sm font-bold" style="margin-top:2px;">${fmtHKD(card.billedUnpaid || 0)}</div>
+                    <div class="text-muted" style="margin-top:2px;">扣數日：${sched.billedDueDate}</div>
+                  </div>
+                  <div>
+                    <div class="text-muted">今期未截數簽賬</div>
+                    <div class="text-sm font-bold" style="margin-top:2px;">${fmtHKD(card.unbilledCurrent || 0)}</div>
+                    <div class="text-muted" style="margin-top:2px;">扣數日：${sched.unbilledDueDate}</div>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('');
+          grid.querySelectorAll('[data-edit-card]').forEach(btn => { btn.onclick = () => openCardModal(btn.dataset.editCard); });
+          grid.querySelectorAll('[data-del-card]').forEach(btn => {
+            btn.onclick = () => {
+              const id = btn.dataset.delCard;
+              state.cards = state.cards.filter(c => c.id !== id);
+              state.fixedExpenses.forEach(x => { if (x.paymentMethod === id) x.paymentMethod = 'cash'; });
+              state.futureBudgets.forEach(x => { if (x.paymentMethod === id) x.paymentMethod = 'cash'; });
+              (state.transactions || []).forEach(x => { if (x.paymentMethod === id) x.paymentMethod = 'cash'; });
+              if (state.settings.variablePaymentMethod === id) state.settings.variablePaymentMethod = 'cash';
+              recalculateAndRender();
+            };
+          });
+        }
+
+        const limit90 = addDaysYMD(state.settings.startDate, 90);
+        const upcoming = currentSim.billList.filter(b => b.dueDate >= state.settings.startDate && b.dueDate <= limit90);
+        const wrap = document.getElementById('upcomingCardBills');
+        if (upcoming.length === 0) {
+          wrap.innerHTML = `<div class="text-xs text-muted text-center" style="padding:18px;">未來 90 日沒有預計信用卡還款。</div>`;
+        } else {
+          wrap.innerHTML = `
+            <table class="data-table" style="min-width:500px;">
+              <thead><tr><th>還款日（銀行扣數）</th><th>信用卡</th><th>所屬截數日</th><th class="text-right">預計還款金額</th></tr></thead>
+              <tbody>
+                ${upcoming.map(b => `
+                  <tr data-jump-date="${b.dueDate}">
+                    <td class="font-semibold">${b.dueDate}（${weekdayHK(b.dueDate)}）</td>
+                    <td>${escapeHtml(b.cardName)}</td>
+                    <td class="text-muted">${b.stmtDate}</td>
+                    <td class="text-right font-semibold text-error">-${fmtHKD(b.amount)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          `;
+          wrap.querySelectorAll('[data-jump-date]').forEach(tr => { tr.onclick = () => jumpToDate(tr.dataset.jumpDate); });
+        }
+      }
+
+      function renderFixedSection() {
+        const tot = state.fixedExpenses.filter(x => x.enabled).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+        const cashT = state.fixedExpenses.filter(x => x.enabled && x.paymentMethod === 'cash').reduce((s, x) => s + (Number(x.amount) || 0), 0);
+        document.getElementById('fixedSummaryText').textContent = `已啟用合共 ${fmtHKD(tot)}／月（現金 ${fmtHKD(cashT)} ／ 信用卡 ${fmtHKD(tot - cashT)}）`;
+        const wrap = document.getElementById('fixedListWrap');
+        if (state.fixedExpenses.length === 0) { wrap.innerHTML = `<div class="empty-box">未有每月固定支出項目。</div>`; return; }
+        wrap.innerHTML = state.fixedExpenses.map(exp => `
+          <div class="list-row sm-row text-xs ${exp.enabled ? '' : 'opacity-dim'}">
+            <div class="flex items-start gap-25 min-w-0">
+              <input type="checkbox" data-toggle-fixed="${escapeHtml(exp.id)}" ${exp.enabled ? 'checked' : ''} style="margin-top:2px;" />
+              <div class="min-w-0 stack-2">
+                <div class="flex flex-wrap items-center gap-15">
+                  <span class="font-semibold text-sm">${escapeHtml(exp.name)}</span>
+                  <span class="pill">${escapeHtml(exp.category || '其他')}</span>
+                  ${paymentBadgeHtml(exp.paymentMethod)}
+                </div>
+                <div class="text-muted">每月 ${exp.dayOfMonth} 號扣數 ｜ 生效期：${exp.startMonth || '長期'} ~ ${exp.endMonth || '無期限'}</div>
+              </div>
+            </div>
+            <div class="list-row-right sm-no-bt">
+              <span class="text-base font-bold">${fmtHKD(exp.amount)}</span>
+              <div class="flex items-center gap-15">
+                <button type="button" data-edit-fixed="${escapeHtml(exp.id)}" class="btn-ghost btn-sm">編輯</button>
+                <button type="button" data-del-fixed="${escapeHtml(exp.id)}" class="btn-ghost btn-sm btn-danger">刪除</button>
+              </div>
+            </div>
+          </div>
+        `).join('');
+        wrap.querySelectorAll('[data-toggle-fixed]').forEach(el => { el.onchange = () => { const x = state.fixedExpenses.find(i => i.id === el.dataset.toggleFixed); if (x) { x.enabled = el.checked; recalculateAndRender(); } }; });
+        wrap.querySelectorAll('[data-edit-fixed]').forEach(el => { el.onclick = () => openFixedModal(el.dataset.editFixed); });
+        wrap.querySelectorAll('[data-del-fixed]').forEach(el => { el.onclick = () => { state.fixedExpenses = state.fixedExpenses.filter(i => i.id !== el.dataset.delFixed); recalculateAndRender(); }; });
+      }
+
+      function renderFutureSection() {
+        const cardsMap = {};
+        state.cards.forEach(c => { cardsMap[c.id] = c; });
+        const tot = state.futureBudgets.filter(x => x.enabled).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+        document.getElementById('futureSummaryText').textContent = `已啟用未來特別預算合共 ${fmtHKD(tot)}`;
+        const wrap = document.getElementById('futureListWrap');
+        if (state.futureBudgets.length === 0) { wrap.innerHTML = `<div class="empty-box">未有未來特別預算，可點擊上方新增（例如旅行、交稅）。</div>`; return; }
+        const sorted = [...state.futureBudgets].sort((a, b) => a.date.localeCompare(b.date));
+        wrap.innerHTML = sorted.map(fb => {
+          const eff = getEffectivePaymentDate(fb.date, fb.paymentMethod, cardsMap);
+          return `
+            <div class="list-row sm-row text-xs ${fb.enabled ? '' : 'opacity-dim'}">
+              <div class="flex items-start gap-25 min-w-0">
+                <input type="checkbox" data-toggle-future="${escapeHtml(fb.id)}" ${fb.enabled ? 'checked' : ''} style="margin-top:2px;" />
+                <div class="min-w-0 stack-2">
+                  <div class="flex flex-wrap items-center gap-15">
+                    <span class="font-semibold text-sm">${escapeHtml(fb.name)}</span>
+                    ${paymentBadgeHtml(fb.paymentMethod)}
+                  </div>
+                  <div class="flex flex-wrap items-center gap-3 text-muted">
+                    <span>消費日：${fb.date}</span>
+                    <span>扣銀行數：<button type="button" data-jump-date="${eff.payDate}" class="btn-link">${eff.payDate}</button>${eff.isCard ? `（截數 ${eff.stmtDate}）` : '（即時）'}</span>
+                    ${fb.note ? `<span>${escapeHtml(fb.note)}</span>` : ''}
+                  </div>
+                </div>
+              </div>
+              <div class="list-row-right sm-no-bt">
+                <span class="text-base font-bold">${fmtHKD(fb.amount)}</span>
+                <div class="flex items-center gap-15">
+                  <button type="button" data-edit-future="${escapeHtml(fb.id)}" class="btn-ghost btn-sm">編輯</button>
+                  <button type="button" data-del-future="${escapeHtml(fb.id)}" class="btn-ghost btn-sm btn-danger">刪除</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+        wrap.querySelectorAll('[data-toggle-future]').forEach(el => { el.onchange = () => { const x = state.futureBudgets.find(i => i.id === el.dataset.toggleFuture); if (x) { x.enabled = el.checked; recalculateAndRender(); } }; });
+        wrap.querySelectorAll('[data-edit-future]').forEach(el => { el.onclick = () => openFutureModal(el.dataset.editFuture); });
+        wrap.querySelectorAll('[data-del-future]').forEach(el => { el.onclick = () => { state.futureBudgets = state.futureBudgets.filter(i => i.id !== el.dataset.delFuture); recalculateAndRender(); }; });
+        wrap.querySelectorAll('[data-jump-date]').forEach(el => { el.onclick = () => jumpToDate(el.dataset.jumpDate); });
+      }
+
+      function renderIncomeSection() {
+        const mTot = state.incomes.filter(x => x.enabled && x.type === 'monthly').reduce((s, x) => s + (Number(x.amount) || 0), 0);
+        const oTot = state.incomes.filter(x => x.enabled && x.type === 'one_off').reduce((s, x) => s + (Number(x.amount) || 0), 0);
+        document.getElementById('incomeSummaryText').textContent = `每月固定收入 ${fmtHKD(mTot)} ｜ 一次性額外收入 ${fmtHKD(oTot)}`;
+        const wrap = document.getElementById('incomeListWrap');
+        if (state.incomes.length === 0) { wrap.innerHTML = `<div class="empty-box">未設定收入項目。</div>`; return; }
+        wrap.innerHTML = state.incomes.map(inc => `
+          <div class="list-row sm-row text-xs ${inc.enabled ? '' : 'opacity-dim'}">
+            <div class="flex items-start gap-25 min-w-0">
+              <input type="checkbox" data-toggle-inc="${escapeHtml(inc.id)}" ${inc.enabled ? 'checked' : ''} style="margin-top:2px;" />
+              <div class="min-w-0 stack-2">
+                <div class="flex flex-wrap items-center gap-15">
+                  <span class="font-semibold text-sm">${escapeHtml(inc.name)}</span>
+                  <span class="pill">${inc.type === 'monthly' ? '每月固定' : '一次性'}</span>
+                </div>
+                <div class="text-muted">${inc.type === 'monthly' ? `每月 ${inc.payDay} 號出糧入帳` : `入帳日期：${inc.date}`}</div>
+              </div>
+            </div>
+            <div class="list-row-right sm-no-bt">
+              <span class="text-base font-bold text-success">+${fmtHKD(inc.amount)}</span>
+              <div class="flex items-center gap-15">
+                <button type="button" data-edit-inc="${escapeHtml(inc.id)}" class="btn-ghost btn-sm">編輯</button>
+                <button type="button" data-del-inc="${escapeHtml(inc.id)}" class="btn-ghost btn-sm btn-danger">刪除</button>
+              </div>
+            </div>
+          </div>
+        `).join('');
+        wrap.querySelectorAll('[data-toggle-inc]').forEach(el => { el.onchange = () => { const x = state.incomes.find(i => i.id === el.dataset.toggleInc); if (x) { x.enabled = el.checked; recalculateAndRender(); } }; });
+        wrap.querySelectorAll('[data-edit-inc]').forEach(el => { el.onclick = () => openIncomeModal(el.dataset.editInc); });
+        wrap.querySelectorAll('[data-del-inc]').forEach(el => { el.onclick = () => { state.incomes = state.incomes.filter(i => i.id !== el.dataset.delInc); recalculateAndRender(); }; });
+      }
+
+      function renderDailySection() {
+        const monthSel = document.getElementById('dailyMonthFilter');
+        const prevMonthVal = monthSel.value || 'all';
+        const months = Array.from(new Set(currentSim.days.map(d => ymOf(d.date))));
+        monthSel.innerHTML = `<option value="all">全部月份 (${months.length} 個月)</option>` + months.map(m => `<option value="${m}">${m}</option>`).join('');
+        monthSel.value = months.includes(prevMonthVal) ? prevMonthVal : 'all';
+
+        const mode = document.getElementById('dailyFilterMode').value;
+        const mFilter = monthSel.value;
+        const buf = Number(state.settings.safetyBuffer) || 0;
+        const filtered = currentSim.days.filter(d => {
+          if (mFilter !== 'all' && ymOf(d.date) !== mFilter) return false;
+          if (mode === 'card_due') return d.cardDueTotal > 0;
+          if (mode === 'risk') return d.cashBalance < buf;
+          if (mode === 'events') {
+            return d.incomeTotal !== 0 || d.cardDueTotal > 0 || d.cashOutItems.some(it => !it.isVariable) || d.cardChargeItems.some(it => it.label !== '日常浮動消費');
+          }
+          return true;
+        });
+
+        document.getElementById('dailyCountText').textContent = activeAnalyticsSub === 'daily' ? `共 ${filtered.length} 日（點擊同步圖表）` : `點擊任何還款日檢視當日詳情`;
+        const wrap = document.getElementById('dailyTableWrap');
+        if (filtered.length === 0) { wrap.innerHTML = `<div class="text-xs text-muted text-center" style="padding:20px;">此篩選條件下沒有紀錄。</div>`; return; }
+
+        wrap.innerHTML = `
+          <table class="data-table" style="min-width:620px;">
+            <thead>
+              <tr><th>日期</th><th class="text-right">收入</th><th class="text-right">現金支出</th><th class="text-right">還卡數</th><th class="text-right">新簽卡數</th><th class="text-right">銀行現金</th><th class="text-right">真實淨結餘</th></tr>
+            </thead>
+            <tbody>
+              ${filtered.map(d => {
+                const cashCls = d.cashBalance < 0 ? 'text-error font-bold' : (d.cashBalance < buf ? 'text-warning font-bold' : 'font-semibold');
+                return `
+                  <tr data-jump-date="${d.date}">
+                    <td>${d.date} <span class="text-muted">${weekdayHK(d.date)}</span></td>
+                    <td class="text-right ${d.incomeTotal !== 0 ? 'text-success font-semibold' : 'text-muted'}">${d.incomeTotal !== 0 ? fmtHKD(d.incomeTotal, true) : '-'}</td>
+                    <td class="text-right">${d.cashOutTotal > 0 ? '-' + fmtHKD(d.cashOutTotal) : '<span class="text-muted">-</span>'}</td>
+                    <td class="text-right ${d.cardDueTotal > 0 ? 'text-error font-semibold' : 'text-muted'}">${d.cardDueTotal > 0 ? '-' + fmtHKD(d.cardDueTotal) : '-'}</td>
+                    <td class="text-right ${d.cardChargeTotal > 0 ? 'text-warning' : 'text-muted'}">${d.cardChargeTotal > 0 ? fmtHKD(d.cardChargeTotal) : '-'}</td>
+                    <td class="text-right ${cashCls}">${fmtHKD(d.cashBalance)}</td>
+                    <td class="text-right text-muted">${fmtHKD(d.netBalance)}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        `;
+        wrap.querySelectorAll('[data-jump-date]').forEach(tr => { tr.onclick = () => jumpToDate(tr.dataset.jumpDate); });
+      }
+
+      function jumpToDate(ymd) {
+        const idx = currentSim.days.findIndex(d => d.date === ymd);
+        if (idx >= 0) {
+          selectedDayIndex = idx;
+          if (activePage !== 'analytics') switchPage('analytics');
+          renderInspector();
+          requestAnimationFrame(() => {
+            drawChart();
+            document.getElementById('chartWrap').scrollIntoView({ behavior: 'smooth', block: 'center' });
+          });
+        }
+      }
+
+      function recalculateAndRender(lightSliderMode = false, skipCloudTrigger = false) {
+        saveStateLocal(skipCloudTrigger);
+        baselineSnapshot.settings.horizonMonths = state.settings.horizonMonths;
+        baselineSnapshot.settings.startDate = state.settings.startDate;
+        currentSim = runProjection(state);
+        baselineSim = runProjection(baselineSnapshot);
+
+        renderHorizonButtons();
+        renderKPIs();
+        if (!lightSliderMode) {
+          syncSlidersAndSettingsUI();
+        } else {
+          document.getElementById('setSavings').value = state.settings.initialSavings;
+          document.getElementById('setBuffer').value = state.settings.safetyBuffer;
+          document.getElementById('setVarMonthly').value = state.settings.variableMonthly;
+          const isDiff = baselineSim && Math.abs(currentSim.endCash - baselineSim.endCash) >= 1;
+          const badge = document.getElementById('simStatusBadge');
+          badge.textContent = isDiff ? '模擬變動中' : '與基準一致';
+          badge.style.color = isDiff ? 'var(--primary)' : 'var(--muted-foreground)';
+          document.querySelectorAll('[data-qf-slider]').forEach(el => {
+            const item = state.futureBudgets.find(x => x.id === el.dataset.qfSlider);
+            if (item) {
+              const span = el.previousElementSibling.querySelector('span.font-semibold');
+              if (span) span.textContent = fmtHKD(item.amount);
+            }
+          });
+        }
+        renderInspector();
+        drawChart();
+        renderTransactionsPage();
+        renderCardsSection();
+        renderFixedSection();
+        renderFutureSection();
+        renderIncomeSection();
+        renderDailySection();
+        updateSyncUI();
+      }
+
+      // ============================================================
+      // 8. MODALS
+      // ============================================================
+      const modalBackdrop = document.getElementById('modalBackdrop');
+      const modalTitle = document.getElementById('modalTitle');
+      const modalBody = document.getElementById('modalBody');
+      function closeModal() { modalBackdrop.classList.add('hidden'); modalBody.innerHTML = ''; }
+      document.getElementById('modalCloseBtn').onclick = closeModal;
+      modalBackdrop.addEventListener('click', (e) => { if (e.target === modalBackdrop) closeModal(); });
+
+      function paymentOptionsHtml(selected) {
+        const opts = [{ id: 'cash', label: '現金 / 轉數快（當日扣數）' }].concat(state.cards.map(c => ({ id: c.id, label: `💳 ${c.name}（截數 ${c.statementDay} 號）` })));
+        return opts.map(o => `<option value="${escapeHtml(o.id)}" ${o.id === selected ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('');
+      }
+
+      function openSyncModal() {
+        if (!isCloudConfigured()) {
+          switchPage('settings');
+          setTimeout(() => document.getElementById('cloudSyncCard').scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+          return;
+        }
+        modalTitle.textContent = 'Google Sheets 同步狀態';
+        modalBody.innerHTML = `
+          <div class="stack-3">
+            <div class="surface-sub card-pad-sm stack-2">
+              <div class="font-semibold text-sm">${navigator.onLine ? (cloudCfg.lastError ? '🔴 同步異常' : (cloudCfg.pendingSync ? '🟠 有未上傳改動' : '🟢 已連線並同步')) : '🟠 目前離線運作中'}</div>
+              <div class="text-muted">${cloudCfg.lastError ? escapeHtml(cloudCfg.lastError) : (cloudCfg.lastSyncedAt ? `最後成功同步：${new Date(cloudCfg.lastSyncedAt).toLocaleString('zh-HK')}` : '尚未進行首次同步')}</div>
+            </div>
+            <div class="flex flex-wrap justify-end gap-2">
+              <button type="button" id="mGoSyncSettings" class="btn-ghost">前往設定</button>
+              <button type="button" id="mPullNow" class="btn-ghost">從 Sheet 載入</button>
+              <button type="button" id="mPushNow" class="btn-primary">立即上傳同步</button>
+            </div>
+          </div>
+        `;
+        document.getElementById('mGoSyncSettings').onclick = () => { closeModal(); switchPage('settings'); };
+        document.getElementById('mPullNow').onclick = async () => { closeModal(); await pullFromCloud(false, false); };
+        document.getElementById('mPushNow').onclick = async () => { closeModal(); await pushToCloud(false); };
+        modalBackdrop.classList.remove('hidden');
+      }
+
+      function openTxModal(editId = null) {
+        const existing = editId ? (state.transactions || []).find(x => x.id === editId) : null;
+        const tx = existing || { date: state.settings.startDate, type: 'expense', name: '', category: '膳食', amount: '', paymentMethod: state.settings.variablePaymentMethod || 'cash', note: '' };
+        modalTitle.textContent = existing ? '編輯記賬紀錄' : '記一筆日常收支';
+        modalBody.innerHTML = `
+          <form id="activeModalForm" class="stack-3">
+            <div class="grid grid-2 gap-3">
+              <div><label class="field-label">日期</label><input name="date" type="date" required value="${escapeHtml(tx.date)}" class="field-input" /></div>
+              <div><label class="field-label">類型</label><select name="type" id="mTxType" class="field-input"><option value="expense" ${tx.type !== 'income' ? 'selected' : ''}>支出</option><option value="income" ${tx.type === 'income' ? 'selected' : ''}>收入</option></select></div>
+            </div>
+            <div><label class="field-label">項目名稱</label><input name="name" required value="${escapeHtml(tx.name)}" placeholder="例如：午餐拉麵、超市買餸" class="field-input" /></div>
+            <div class="grid grid-2 gap-3">
+              <div><label class="field-label">分類</label><select name="category" class="field-input">${['膳食', '交通', '日用品', '購物', '娛樂', '醫療', '其他'].map(c => `<option value="${c}" ${(tx.category || '膳食') === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+              <div><label class="field-label">金額 (HK$)</label><input name="amount" type="number" min="0.1" step="1" inputmode="decimal" required value="${tx.amount}" placeholder="0" class="field-input font-semibold" /></div>
+            </div>
+            <div id="mTxMethodWrap" class="${tx.type === 'income' ? 'hidden' : ''}"><label class="field-label">付款方式</label><select name="paymentMethod" class="field-input">${paymentOptionsHtml(tx.paymentMethod)}</select></div>
+            <div><label class="field-label">備註（可選）</label><input name="note" value="${escapeHtml(tx.note || '')}" placeholder="商戶或備忘" class="field-input" /></div>
+            <div class="flex justify-end gap-2" style="padding-top:6px;">
+              <button type="button" id="mCancelBtn" class="btn-ghost">取消</button>
+              <button type="submit" class="btn-primary">儲存記賬</button>
+            </div>
+          </form>
+        `;
+        const form = document.getElementById('activeModalForm');
+        document.getElementById('mTxType').onchange = (e) => document.getElementById('mTxMethodWrap').classList.toggle('hidden', e.target.value === 'income');
+        document.getElementById('mCancelBtn').onclick = closeModal;
+        form.onsubmit = (e) => {
+          e.preventDefault();
+          const fd = new FormData(form);
+          const type = fd.get('type') === 'income' ? 'income' : 'expense';
+          const payload = {
+            id: existing ? existing.id : uid('tx'),
+            date: String(fd.get('date')) || state.settings.startDate,
+            type, name: String(fd.get('name')).trim() || '日常消費',
+            category: String(fd.get('category')) || '其他',
+            amount: Math.max(0, Number(fd.get('amount')) || 0),
+            paymentMethod: type === 'income' ? 'cash' : (String(fd.get('paymentMethod')) || 'cash'),
+            note: String(fd.get('note') || '').trim(),
+          };
+          if (!Array.isArray(state.transactions)) state.transactions = [];
+          if (existing) Object.assign(existing, payload); else state.transactions.push(payload);
+          closeModal();
+          recalculateAndRender();
+          showToast(existing ? '已更新記賬' : '已儲存記賬');
+        };
+        modalBackdrop.classList.remove('hidden');
+      }
+
+      function openCardModal(editId = null) {
+        const existing = editId ? state.cards.find(c => c.id === editId) : null;
+        const card = existing || { name: '', statementDay: 15, dueMode: 'fixed_day', dueDay: 5, dueDaysAfter: 21, billedUnpaid: 0, unbilledCurrent: 0 };
+        modalTitle.textContent = existing ? '編輯信用卡設定' : '新增信用卡';
+        modalBody.innerHTML = `
+          <form id="activeModalForm" class="stack-3">
+            <div><label class="field-label">信用卡名稱</label><input name="name" required value="${escapeHtml(card.name)}" placeholder="例如：HSBC Visa Signature" class="field-input" /></div>
+            <div class="grid grid-2 gap-3">
+              <div><label class="field-label">每月截數日 (1–31)</label><input name="statementDay" type="number" min="1" max="31" inputmode="numeric" required value="${card.statementDay}" class="field-input" /></div>
+              <div><label class="field-label">還款日模式</label><select name="dueMode" class="field-input"><option value="fixed_day" ${card.dueMode === 'fixed_day' ? 'selected' : ''}>每月固定幾號</option><option value="days_after" ${card.dueMode === 'days_after' ? 'selected' : ''}>截數日後加 N 日</option></select></div>
+            </div>
+            <div id="mDueDayWrap" class="${card.dueMode === 'fixed_day' ? '' : 'hidden'}"><label class="field-label">每月還款日 (1–31)</label><input name="dueDay" type="number" min="1" max="31" inputmode="numeric" value="${card.dueDay}" class="field-input" /></div>
+            <div id="mDueOffsetWrap" class="${card.dueMode === 'days_after' ? '' : 'hidden'}"><label class="field-label">截數日後幾多日還款</label><input name="dueDaysAfter" type="number" min="1" max="60" inputmode="numeric" value="${card.dueDaysAfter}" class="field-input" /></div>
+            <div id="mCardPreview" class="surface-sub card-pad-sm text-muted"></div>
+            <div class="grid grid-2 gap-3 divider-t">
+              <div><label class="field-label">已出月結單未還 (HK$)</label><input name="billedUnpaid" type="number" min="0" step="10" inputmode="decimal" value="${card.billedUnpaid || 0}" class="field-input" /></div>
+              <div><label class="field-label">今期未截數已簽 (HK$)</label><input name="unbilledCurrent" type="number" min="0" step="10" inputmode="decimal" value="${card.unbilledCurrent || 0}" class="field-input" /></div>
+            </div>
+            <div class="flex justify-end gap-2" style="padding-top:6px;">
+              <button type="button" id="mCancelBtn" class="btn-ghost">取消</button>
+              <button type="submit" class="btn-primary">儲存</button>
+            </div>
+          </form>
+        `;
+        const form = document.getElementById('activeModalForm');
+        const updatePreview = () => {
+          const fd = new FormData(form);
+          const tmp = { statementDay: clamp(Number(fd.get('statementDay')) || 15, 1, 31), dueMode: fd.get('dueMode'), dueDay: clamp(Number(fd.get('dueDay')) || 5, 1, 31), dueDaysAfter: clamp(Number(fd.get('dueDaysAfter')) || 21, 1, 60) };
+          document.getElementById('mDueDayWrap').classList.toggle('hidden', tmp.dueMode !== 'fixed_day');
+          document.getElementById('mDueOffsetWrap').classList.toggle('hidden', tmp.dueMode !== 'days_after');
+          const sch = getInitialCardSchedule(tmp, state.settings.startDate);
+          document.getElementById('mCardPreview').innerHTML = `預覽：今日簽賬歸入 <strong>${sch.currStmt}</strong> 截數，於 <strong>${sch.unbilledDueDate}</strong> 還款；已出月結單未還將於 <strong>${sch.billedDueDate}</strong> 扣數。`;
+        };
+        form.addEventListener('input', updatePreview);
+        form.addEventListener('change', updatePreview);
+        updatePreview();
+        document.getElementById('mCancelBtn').onclick = closeModal;
+        form.onsubmit = (e) => {
+          e.preventDefault();
+          const fd = new FormData(form);
+          const payload = {
+            id: existing ? existing.id : uid('card'),
+            name: String(fd.get('name')).trim() || '新信用卡',
+            statementDay: clamp(Number(fd.get('statementDay')) || 15, 1, 31),
+            dueMode: fd.get('dueMode') === 'days_after' ? 'days_after' : 'fixed_day',
+            dueDay: clamp(Number(fd.get('dueDay')) || 5, 1, 31),
+            dueDaysAfter: clamp(Number(fd.get('dueDaysAfter')) || 21, 1, 60),
+            billedUnpaid: Math.max(0, Number(fd.get('billedUnpaid')) || 0),
+            unbilledCurrent: Math.max(0, Number(fd.get('unbilledCurrent')) || 0),
+          };
+          if (existing) Object.assign(existing, payload); else state.cards.push(payload);
+          closeModal();
+          recalculateAndRender();
+        };
+        modalBackdrop.classList.remove('hidden');
+      }
+
+      function openFixedModal(editId = null) {
+        const existing = editId ? state.fixedExpenses.find(x => x.id === editId) : null;
+        const exp = existing || { name: '', category: '住屋', amount: 1000, dayOfMonth: 1, paymentMethod: 'cash', startMonth: '', endMonth: '', enabled: true };
+        modalTitle.textContent = existing ? '編輯每月固定支出' : '新增每月固定支出';
+        modalBody.innerHTML = `
+          <form id="activeModalForm" class="stack-3">
+            <div><label class="field-label">支出項目名稱</label><input name="name" required value="${escapeHtml(exp.name)}" placeholder="例如：租金、保險、分期供款" class="field-input" /></div>
+            <div class="grid grid-2 gap-3">
+              <div><label class="field-label">金額 (HK$)</label><input name="amount" type="number" min="0" step="10" inputmode="decimal" required value="${exp.amount}" class="field-input font-semibold" /></div>
+              <div><label class="field-label">每月扣數日 (1–31)</label><input name="dayOfMonth" type="number" min="1" max="31" inputmode="numeric" required value="${exp.dayOfMonth}" class="field-input" /></div>
+            </div>
+            <div class="grid grid-2 gap-3">
+              <div><label class="field-label">分類</label><select name="category" class="field-input">${['住屋', '家用', '保險', '通訊訂閱', '交通', '分期供款', '其他'].map(c => `<option value="${c}" ${exp.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+              <div><label class="field-label">付款方式</label><select name="paymentMethod" class="field-input">${paymentOptionsHtml(exp.paymentMethod)}</select></div>
+            </div>
+            <div class="grid grid-2 gap-3">
+              <div><label class="field-label">開始月份（可留空）</label><input name="startMonth" type="month" value="${escapeHtml(exp.startMonth || '')}" class="field-input" /></div>
+              <div><label class="field-label">結束月份（可留空）</label><input name="endMonth" type="month" value="${escapeHtml(exp.endMonth || '')}" class="field-input" /></div>
+            </div>
+            <div class="flex justify-end gap-2" style="padding-top:6px;">
+              <button type="button" id="mCancelBtn" class="btn-ghost">取消</button>
+              <button type="submit" class="btn-primary">儲存</button>
+            </div>
+          </form>
+        `;
+        const form = document.getElementById('activeModalForm');
+        document.getElementById('mCancelBtn').onclick = closeModal;
+        form.onsubmit = (e) => {
+          e.preventDefault();
+          const fd = new FormData(form);
+          const payload = {
+            id: existing ? existing.id : uid('fix'),
+            name: String(fd.get('name')).trim() || '固定支出',
+            category: String(fd.get('category')) || '其他',
+            amount: Math.max(0, Number(fd.get('amount')) || 0),
+            dayOfMonth: clamp(Number(fd.get('dayOfMonth')) || 1, 1, 31),
+            paymentMethod: String(fd.get('paymentMethod')) || 'cash',
+            startMonth: String(fd.get('startMonth') || ''),
+            endMonth: String(fd.get('endMonth') || ''),
+            enabled: existing ? existing.enabled : true,
+          };
+          if (existing) Object.assign(existing, payload); else state.fixedExpenses.push(payload);
+          closeModal();
+          recalculateAndRender();
+        };
+        modalBackdrop.classList.remove('hidden');
+      }
+
+      function openFutureModal(editId = null) {
+        const existing = editId ? state.futureBudgets.find(x => x.id === editId) : null;
+        const fb = existing || { name: '', amount: 10000, date: addDaysYMD(state.settings.startDate, 60), paymentMethod: state.cards[0]?.id || 'cash', enabled: true, note: '' };
+        modalTitle.textContent = existing ? '編輯未來特別預算' : '新增未來特別預算';
+        modalBody.innerHTML = `
+          <form id="activeModalForm" class="stack-3">
+            <div><label class="field-label">預算名稱</label><input name="name" required value="${escapeHtml(fb.name)}" placeholder="例如：日本旅行、交稅、換手機" class="field-input" /></div>
+            <div class="grid grid-2 gap-3">
+              <div><label class="field-label">預算金額 (HK$)</label><input name="amount" type="number" min="0" step="100" inputmode="decimal" required value="${fb.amount}" class="field-input font-semibold" /></div>
+              <div><label class="field-label">預計消費日期</label><input name="date" type="date" required value="${escapeHtml(fb.date)}" class="field-input" /></div>
+            </div>
+            <div><label class="field-label">付款方式</label><select name="paymentMethod" class="field-input">${paymentOptionsHtml(fb.paymentMethod)}</select></div>
+            <div><label class="field-label">備註（可選）</label><input name="note" value="${escapeHtml(fb.note || '')}" placeholder="例如：機票＋酒店" class="field-input" /></div>
+            <div class="flex justify-end gap-2" style="padding-top:6px;">
+              <button type="button" id="mCancelBtn" class="btn-ghost">取消</button>
+              <button type="submit" class="btn-primary">儲存</button>
+            </div>
+          </form>
+        `;
+        const form = document.getElementById('activeModalForm');
+        document.getElementById('mCancelBtn').onclick = closeModal;
+        form.onsubmit = (e) => {
+          e.preventDefault();
+          const fd = new FormData(form);
+          const payload = {
+            id: existing ? existing.id : uid('fut'),
+            name: String(fd.get('name')).trim() || '特別預算',
+            amount: Math.max(0, Number(fd.get('amount')) || 0),
+            date: String(fd.get('date')) || state.settings.startDate,
+            paymentMethod: String(fd.get('paymentMethod')) || 'cash',
+            note: String(fd.get('note') || '').trim(),
+            enabled: existing ? existing.enabled : true,
+          };
+          if (existing) Object.assign(existing, payload); else state.futureBudgets.push(payload);
+          closeModal();
+          recalculateAndRender();
+        };
+        modalBackdrop.classList.remove('hidden');
+      }
+
+      function openIncomeModal(editId = null) {
+        const existing = editId ? state.incomes.find(x => x.id === editId) : null;
+        const inc = existing || { name: '', type: 'monthly', amount: 25000, payDay: 28, date: addDaysYMD(state.settings.startDate, 30), enabled: true };
+        modalTitle.textContent = existing ? '編輯收入項目' : '新增收入項目';
+        modalBody.innerHTML = `
+          <form id="activeModalForm" class="stack-3">
+            <div><label class="field-label">收入名稱</label><input name="name" required value="${escapeHtml(inc.name)}" placeholder="例如：每月人工、雙糧、花紅" class="field-input" /></div>
+            <div class="grid grid-2 gap-3">
+              <div><label class="field-label">收入頻率</label><select name="type" id="mIncType" class="field-input"><option value="monthly" ${inc.type === 'monthly' ? 'selected' : ''}>每月固定出糧</option><option value="one_off" ${inc.type === 'one_off' ? 'selected' : ''}>一次性收入</option></select></div>
+              <div><label class="field-label">金額 (HK$)</label><input name="amount" type="number" min="0" step="100" inputmode="decimal" required value="${inc.amount}" class="field-input font-semibold" /></div>
+            </div>
+            <div id="mPayDayWrap" class="${inc.type === 'monthly' ? '' : 'hidden'}"><label class="field-label">每月出糧日 (1–31)</label><input name="payDay" type="number" min="1" max="31" inputmode="numeric" value="${inc.payDay || 28}" class="field-input" /></div>
+            <div id="mIncDateWrap" class="${inc.type === 'one_off' ? '' : 'hidden'}"><label class="field-label">預計入帳日期</label><input name="date" type="date" value="${escapeHtml(inc.date || state.settings.startDate)}" class="field-input" /></div>
+            <div class="flex justify-end gap-2" style="padding-top:6px;">
+              <button type="button" id="mCancelBtn" class="btn-ghost">取消</button>
+              <button type="submit" class="btn-primary">儲存</button>
+            </div>
+          </form>
+        `;
+        const form = document.getElementById('activeModalForm');
+        document.getElementById('mIncType').onchange = (e) => {
+          const isM = e.target.value === 'monthly';
+          document.getElementById('mPayDayWrap').classList.toggle('hidden', !isM);
+          document.getElementById('mIncDateWrap').classList.toggle('hidden', isM);
+        };
+        document.getElementById('mCancelBtn').onclick = closeModal;
+        form.onsubmit = (e) => {
+          e.preventDefault();
+          const fd = new FormData(form);
+          const payload = {
+            id: existing ? existing.id : uid('inc'),
+            name: String(fd.get('name')).trim() || '收入',
+            type: fd.get('type') === 'one_off' ? 'one_off' : 'monthly',
+            amount: Math.max(0, Number(fd.get('amount')) || 0),
+            payDay: clamp(Number(fd.get('payDay')) || 28, 1, 31),
+            date: String(fd.get('date')) || state.settings.startDate,
+            startMonth: '', endMonth: '', enabled: existing ? existing.enabled : true,
+          };
+          if (existing) Object.assign(existing, payload); else state.incomes.push(payload);
+          closeModal();
+          recalculateAndRender();
+        };
+        modalBackdrop.classList.remove('hidden');
+      }
+
+      // ============================================================
+      // 9. CSV EXPORTS
+      // ============================================================
+      function downloadCsvFile(filename, lines) {
+        const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+      function exportGoogleSheetsCSV() {
+        const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const lines = [['日期', '星期', '收入(HKD)', '現金支出(HKD)', '信用卡還款(HKD)', '當日新簽卡數(HKD)', '銀行現金結餘(HKD)', '未還卡數(HKD)', '真實淨結餘(HKD)', '備註'].map(esc).join(',')];
+        currentSim.days.forEach(d => {
+          const notes = [];
+          d.incomeItems.forEach(i => notes.push(`收入:${i.label}(+${Math.round(i.amount)})`));
+          d.cardDueItems.forEach(i => notes.push(`還卡:${i.cardName}(-${Math.round(i.amount)})`));
+          d.cashOutItems.filter(i => !i.isVariable).forEach(i => notes.push(`${i.label}(-${Math.round(i.amount)})`));
+          lines.push([d.date, weekdayHK(d.date), Math.round(d.incomeTotal), Math.round(d.cashOutTotal), Math.round(d.cardDueTotal), Math.round(d.cardChargeTotal), Math.round(d.cashBalance), Math.round(d.unpaidCardDebt), Math.round(d.netBalance), notes.join(' | ')].map(esc).join(','));
+        });
+        downloadCsvFile(`daily_budget_projection_${state.settings.startDate}.csv`, lines);
+      }
+      function exportTransactionsCSV() {
+        const cardsMap = {}; state.cards.forEach(c => { cardsMap[c.id] = c; });
+        const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const lines = [['日期', '星期', '類型', '項目名稱', '分類', '金額(HKD)', '付款方式', '預計銀行扣數日', '備註'].map(esc).join(',')];
+        [...(state.transactions || [])].sort((a, b) => b.date.localeCompare(a.date)).forEach(tx => {
+          const isInc = tx.type === 'income';
+          const eff = isInc ? { payDate: tx.date } : getEffectivePaymentDate(tx.date, tx.paymentMethod, cardsMap);
+          lines.push([tx.date, weekdayHK(tx.date), isInc ? '收入' : '支出', tx.name, tx.category || '其他', isInc ? tx.amount : -tx.amount, isInc ? '收入入帳' : paymentMethodLabel(tx.paymentMethod), eff.payDate, tx.note || ''].map(esc).join(','));
+        });
+        downloadCsvFile(`transactions_${state.settings.startDate}.csv`, lines);
+      }
+
+      // ============================================================
+      // 10. EVENT WIRING
+      // ============================================================
+      document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => switchPage(btn.dataset.page)));
+      document.querySelectorAll('.subtab-btn').forEach(btn => btn.addEventListener('click', () => { activeSettingsTab = btn.dataset.stab; renderSettingsSubtabs(); }));
+      document.querySelectorAll('.analytics-sub-btn').forEach(btn => btn.addEventListener('click', () => { activeAnalyticsSub = btn.dataset.subview; renderAnalyticsSubtabs(); renderDailySection(); }));
+      document.querySelectorAll('.horizon-btn').forEach(btn => btn.addEventListener('click', () => { state.settings.horizonMonths = Number(btn.dataset.months); selectedDayIndex = 0; recalculateAndRender(); }));
+      document.querySelectorAll('.theme-btn').forEach(btn => btn.addEventListener('click', () => applyTheme(btn.dataset.themeChoice)));
+
+      document.querySelectorAll('.qtype-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const t = btn.dataset.qtype;
+          document.getElementById('qTxType').value = t;
+          document.querySelectorAll('.qtype-btn').forEach(b => b.classList.toggle('is-active', b.dataset.qtype === t));
+          document.getElementById('qTxMethod').disabled = t === 'income';
+        });
+      });
+
+      function bindRangeAndInput(sliderId, inputId, settingKey) {
+        const slider = document.getElementById(sliderId);
+        const input = document.getElementById(inputId);
+        const updateHints = (v) => {
+          if (settingKey === 'variableMonthly') document.getElementById('varDailyHint').textContent = `約 ${fmtHKD(v / 30)} / 日`;
+          if (settingKey === 'incomeDelta') {
+            const base = state.incomes.filter(i => i.enabled && i.type === 'monthly').reduce((a, i) => a + (Number(i.amount) || 0), 0);
+            document.getElementById('incomeDeltaHint').textContent = `模擬每月固定收入：${fmtHKD(base + v)}（原定 ${fmtHKD(base)}）`;
+          }
+        };
+        slider.addEventListener('input', () => {
+          const v = Number(slider.value) || 0;
+          state.settings[settingKey] = v; input.value = v; updateHints(v); recalculateAndRender(true);
+        });
+        input.addEventListener('input', () => {
+          const v = Number(input.value) || 0;
+          state.settings[settingKey] = v;
+          if (v > Number(slider.max)) slider.max = Math.ceil(v / 10000) * 10000;
+          if (v < Number(slider.min) && settingKey === 'incomeDelta') slider.min = Math.floor(v / 5000) * 5000;
+          slider.value = v; updateHints(v); recalculateAndRender(true);
+        });
+      }
+      bindRangeAndInput('sliderSavings', 'inputSavings', 'initialSavings');
+      bindRangeAndInput('sliderBuffer', 'inputBuffer', 'safetyBuffer');
+      bindRangeAndInput('sliderIncomeDelta', 'inputIncomeDelta', 'incomeDelta');
+      bindRangeAndInput('sliderVarMonthly', 'inputVarMonthly', 'variableMonthly');
+
+      document.getElementById('setSavings').addEventListener('input', (e) => { state.settings.initialSavings = Math.max(0, Number(e.target.value) || 0); recalculateAndRender(); });
+      document.getElementById('setBuffer').addEventListener('input', (e) => { state.settings.safetyBuffer = Math.max(0, Number(e.target.value) || 0); recalculateAndRender(); });
+      document.getElementById('setVarMonthly').addEventListener('input', (e) => { state.settings.variableMonthly = Math.max(0, Number(e.target.value) || 0); recalculateAndRender(); });
+      ['selectVarMethod', 'setVarMethod'].forEach(id => document.getElementById(id).addEventListener('change', (e) => { state.settings.variablePaymentMethod = e.target.value; recalculateAndRender(); }));
+
+      document.getElementById('toggleBaseline').addEventListener('change', (e) => { state.settings.showBaseline = e.target.checked; saveStateLocal(); drawChart(); });
+      document.getElementById('lockBaselineBtn').addEventListener('click', () => { baselineSnapshot = clone(state); recalculateAndRender(false, true); showToast('已鎖定為新基準'); });
+      document.getElementById('resetSimBtn').addEventListener('click', () => { state = clone(baselineSnapshot); recalculateAndRender(); showToast('已還原至基準值'); });
+      document.getElementById('resetDemoBtn').addEventListener('click', () => {
+        if (!confirm('確定要重設為範例數據？（若已連接 Google Sheet 並開啟自動同步，亦會更新雲端）')) return;
+        state = createDefaultState(); baselineSnapshot = clone(state); selectedDayIndex = 0; recalculateAndRender(); showToast('已重設為範例數據');
+      });
+
+      // Cloud Sync Settings Events
+      document.getElementById('toggleTokenVisBtn').addEventListener('click', () => {
+        const inp = document.getElementById('cfgSyncToken');
+        const btn = document.getElementById('toggleTokenVisBtn');
+        const isPw = inp.type === 'password';
+        inp.type = isPw ? 'text' : 'password';
+        btn.textContent = isPw ? '隱藏' : '顯示';
+      });
+      document.getElementById('cfgAutoSync').addEventListener('change', (e) => {
+        cloudCfg.autoSync = e.target.checked; saveCloudCfg(); updateSyncUI();
+      });
+      document.getElementById('saveAndTestCloudBtn').addEventListener('click', async () => {
+        cloudCfg.scriptUrl = document.getElementById('cfgScriptUrl').value.trim();
+        cloudCfg.syncToken = document.getElementById('cfgSyncToken').value;
+        cloudCfg.autoSync = document.getElementById('cfgAutoSync').checked;
+        cloudCfg.lastError = '';
+        saveCloudCfg();
+        updateSyncUI();
+        await pingCloud();
+      });
+      document.getElementById('manualPushBtn').addEventListener('click', async () => {
+        cloudCfg.scriptUrl = document.getElementById('cfgScriptUrl').value.trim();
+        cloudCfg.syncToken = document.getElementById('cfgSyncToken').value;
+        saveCloudCfg();
+        await pushToCloud(false);
+      });
+      document.getElementById('manualPullBtn').addEventListener('click', async () => {
+        cloudCfg.scriptUrl = document.getElementById('cfgScriptUrl').value.trim();
+        cloudCfg.syncToken = document.getElementById('cfgSyncToken').value;
+        saveCloudCfg();
+        if (!confirm('從 Google Sheet 載入將會以雲端資料覆蓋此裝置目前的本機資料，確定繼續？')) return;
+        await pullFromCloud(false, false);
+      });
+      document.getElementById('clearCloudBtn').addEventListener('click', () => {
+        if (!confirm('確定清除本機儲存的 Google Sheet 網址與密碼？（不會刪除 Google Sheet 內的資料）')) return;
+        cloudCfg = { scriptUrl: '', syncToken: '', autoSync: true, lastSyncedAt: '', pendingSync: false, lastError: '' };
+        saveCloudCfg();
+        syncSlidersAndSettingsUI();
+        updateSyncUI();
+        showToast('已中斷雲端連線');
+      });
+
+      document.getElementById('exportCsvBtn').addEventListener('click', exportGoogleSheetsCSV);
+      document.getElementById('settingsExportBtn').addEventListener('click', exportGoogleSheetsCSV);
+      document.getElementById('exportTxCsvBtn').addEventListener('click', exportTransactionsCSV);
+      document.getElementById('settingsExportTxBtn').addEventListener('click', exportTransactionsCSV);
+      document.getElementById('quickAddTxBtn').addEventListener('click', () => openTxModal(null));
+      document.getElementById('syncStatusBtn').addEventListener('click', openSyncModal);
+
+      document.getElementById('inlineTxForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const dateVal = document.getElementById('qTxDate').value || state.settings.startDate;
+        const typeVal = document.getElementById('qTxType').value === 'income' ? 'income' : 'expense';
+        const nameVal = document.getElementById('qTxName').value.trim();
+        const catVal = document.getElementById('qTxCategory').value || '其他';
+        const amtVal = Math.max(0, Number(document.getElementById('qTxAmount').value) || 0);
+        const pmVal = typeVal === 'income' ? 'cash' : (document.getElementById('qTxMethod').value || 'cash');
+        if (!nameVal || amtVal <= 0) return;
+        if (!Array.isArray(state.transactions)) state.transactions = [];
+        state.transactions.push({ id: uid('tx'), date: dateVal, type: typeVal, name: nameVal, category: catVal, amount: amtVal, paymentMethod: pmVal, note: '' });
+        document.getElementById('qTxName').value = '';
+        document.getElementById('qTxAmount').value = '';
+        recalculateAndRender();
+        showToast('已記一筆！');
+      });
+
+      document.getElementById('toggleDeductTx').addEventListener('change', (e) => { state.settings.deductTxFromVariableBudget = e.target.checked; recalculateAndRender(); });
+      document.getElementById('txFilterMonth').addEventListener('change', renderTransactionsPage);
+      document.getElementById('txFilterMethod').addEventListener('change', renderTransactionsPage);
+      document.getElementById('txFilterCategory').addEventListener('change', renderTransactionsPage);
+      document.getElementById('txSearchInput').addEventListener('input', renderTransactionsPage);
+      document.getElementById('dailyFilterMode').addEventListener('change', renderDailySection);
+      document.getElementById('dailyMonthFilter').addEventListener('change', renderDailySection);
+
+      document.getElementById('prevDayBtn').addEventListener('click', () => { selectedDayIndex = Math.max(0, selectedDayIndex - 1); renderInspector(); drawChart(); });
+      document.getElementById('nextDayBtn').addEventListener('click', () => { selectedDayIndex = Math.min(currentSim.days.length - 1, selectedDayIndex + 1); renderInspector(); drawChart(); });
+      document.getElementById('nextEventDayBtn').addEventListener('click', () => {
+        for (let i = selectedDayIndex + 1; i < currentSim.days.length; i++) {
+          const d = currentSim.days[i];
+          if (d.incomeTotal !== 0 || d.cardDueTotal > 0 || d.cashOutItems.some(x => !x.isVariable)) {
+            selectedDayIndex = i; renderInspector(); drawChart(); return;
+          }
+        }
+      });
+
+      document.getElementById('addCardBtn').addEventListener('click', () => openCardModal(null));
+      document.getElementById('addFixedBtn').addEventListener('click', () => openFixedModal(null));
+      document.getElementById('addFutureBtn').addEventListener('click', () => openFutureModal(null));
+      document.getElementById('addIncomeBtn').addEventListener('click', () => openIncomeModal(null));
+
+      // Chart interactions
+      const canvas = document.getElementById('cashflowCanvas');
+      function indexFromClientX(clientX) {
+        if (!chartGeom) return -1;
+        const rect = canvas.getBoundingClientRect();
+        return Math.round(clamp((clientX - rect.left - chartGeom.pad.left) / chartGeom.plotW, 0, 1) * (chartGeom.count - 1));
+      }
+      canvas.addEventListener('mousemove', (e) => { const idx = indexFromClientX(e.clientX); if (idx !== hoveredDayIndex) { hoveredDayIndex = idx; drawChart(); } updateChartTooltip(idx, e.clientX); });
+      canvas.addEventListener('mouseleave', () => { hoveredDayIndex = -1; document.getElementById('chartTooltip').classList.add('hidden'); drawChart(); });
+      canvas.addEventListener('click', (e) => { const idx = indexFromClientX(e.clientX); if (idx >= 0) { selectedDayIndex = idx; renderInspector(); drawChart(); } });
+      canvas.addEventListener('touchstart', (e) => { if (!e.touches[0] || e.touches.length > 1) return; const idx = indexFromClientX(e.touches[0].clientX); if (idx >= 0) { selectedDayIndex = idx; hoveredDayIndex = idx; renderInspector(); drawChart(); updateChartTooltip(idx, e.touches[0].clientX); } }, { passive: true });
+      canvas.addEventListener('touchmove', (e) => { if (!e.touches[0] || e.touches.length > 1) return; const idx = indexFromClientX(e.touches[0].clientX); if (idx >= 0) { selectedDayIndex = idx; hoveredDayIndex = idx; renderInspector(); drawChart(); updateChartTooltip(idx, e.touches[0].clientX); } }, { passive: true });
+      canvas.addEventListener('touchend', () => { hoveredDayIndex = -1; document.getElementById('chartTooltip').classList.add('hidden'); drawChart(); });
+
+      // Block pinch-to-zoom and double-tap zoom on iOS / mobile WebView
+      ['gesturestart', 'gesturechange', 'gestureend'].forEach(evt => document.addEventListener(evt, (e) => e.preventDefault(), { passive: false }));
+      document.addEventListener('touchstart', (e) => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+      document.addEventListener('touchmove', (e) => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+      let lastTouchEnd = 0;
+      document.addEventListener('touchend', (e) => {
+        const now = Date.now();
+        if (now - lastTouchEnd <= 300) {
+          const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+          if (tag !== 'input' && tag !== 'select' && tag !== 'textarea' && tag !== 'button') e.preventDefault();
+        }
+        lastTouchEnd = now;
+      }, { passive: false });
+
+      // Online / Visibility Auto-Sync Hooks
+      window.addEventListener('online', () => {
+        updateSyncUI();
+        if (isCloudConfigured() && cloudCfg.autoSync) {
+          if (cloudCfg.pendingSync) pushToCloud(true);
+          else pullFromCloud(true, true);
+        }
+      });
+      window.addEventListener('offline', updateSyncUI);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && navigator.onLine && isCloudConfigured() && cloudCfg.autoSync) {
+          if (cloudCfg.pendingSync) pushToCloud(true);
+          else pullFromCloud(true, true);
+        }
+      });
+
+      // Register Service Worker for true offline cold launch
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+
+      const ro = new ResizeObserver(() => drawChart());
+      ro.observe(document.getElementById('chartWrap'));
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => drawChart());
+
+      // Initial Boot
+      try { applyTheme(localStorage.getItem(THEME_KEY) || 'auto'); } catch { applyTheme('auto'); }
+      renderSettingsSubtabs();
+      renderAnalyticsSubtabs();
+      recalculateAndRender(false, true);
+      switchPage('ledger');
+
+      // On cold launch with internet, sync pending or pull newer cloud changes
+      if (navigator.onLine && isCloudConfigured() && cloudCfg.autoSync) {
+        if (cloudCfg.pendingSync) pushToCloud(true);
+        else pullFromCloud(true, true);
+      }
+    })();
+  </script>
+</body>
+</html>

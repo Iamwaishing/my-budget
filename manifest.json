@@ -1,0 +1,26 @@
+{
+  "name": "個人資金預算與記賬",
+  "short_name": "資金預算",
+  "description": "支援信用卡截數與還款日推算、每日現金流模擬及 Google Sheets 自動同步的離線個人資金預算 App",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f1115",
+  "theme_color": "#2563eb",
+  "lang": "zh-HK",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
