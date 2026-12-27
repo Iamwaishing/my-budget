@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hk-budget-pwa-v1.0.1';
+const CACHE_NAME = 'hk-budget-pwa-v1.0.2';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
@@ -32,8 +32,9 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Never cache Google Apps Script sync endpoints or cross-origin requests
+  // Never cache Google Apps Script sync endpoints, cross-origin requests, or version.json
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.endsWith('/version.json')) return;
 
   // Navigation requests: serve cached index.html immediately when offline, or stale-while-revalidate when online
   if (req.mode === 'navigate') {

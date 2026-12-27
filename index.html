@@ -1176,6 +1176,25 @@
           </div>
         </div>
       </div>
+
+      <!-- App Version & Update Checker Card -->
+      <div class="surface-card card-pad stack-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 divider-b">
+          <div>
+            <h2 class="text-sm font-semibold">📱 版本資訊與檢查更新</h2>
+            <p class="text-xs text-muted" style="margin-top:2px;">更新只會重新載入程式介面，不會刪除你的帳目或 Google Sheet 設定</p>
+          </div>
+          <span id="appVersionPill" class="pill font-semibold">v1.0.2</span>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div id="updateStatusMsg" class="text-muted">目前版本：v1.0.2（2026-12-27）</div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="checkUpdateBtn" type="button" class="btn-primary">檢查更新</button>
+          <button id="applyUpdateBtn" type="button" class="btn-primary hidden" style="background: var(--success);">立即更新至最新版</button>
+          <button id="forceReloadBtn" type="button" class="btn-ghost">強制刷新快取</button>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -3200,6 +3219,98 @@
         }
       });
 
+      // ============================================================
+      // 11. VERSIONING, SERVICE WORKER & UPDATE CHECKER
+      // ============================================================
+      const APP_VERSION = '1.0.2';
+      const APP_BUILD_DATE = '2026-12-27';
+      document.getElementById('appVersionPill').textContent = `v${APP_VERSION}`;
+      document.getElementById('updateStatusMsg').textContent = `目前版本：v${APP_VERSION}（${APP_BUILD_DATE}）`;
+
+      function compareSemver(a, b) {
+        const pa = String(a || '0').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+        const pb = String(b || '0').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+        for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+          const da = pa[i] || 0, db = pb[i] || 0;
+          if (da > db) return 1;
+          if (da < db) return -1;
+        }
+        return 0;
+      }
+
+      async function checkForAppUpdate(silent = false) {
+        const statusEl = document.getElementById('updateStatusMsg');
+        const applyBtn = document.getElementById('applyUpdateBtn');
+        const checkBtn = document.getElementById('checkUpdateBtn');
+        if (!navigator.onLine) {
+          if (!silent) {
+            statusEl.textContent = '目前離線，請連線後再檢查更新。';
+            showToast('目前無網絡連線');
+          }
+          return;
+        }
+        if (!silent) {
+          checkBtn.disabled = true;
+          checkBtn.textContent = '檢查中...';
+          statusEl.textContent = '正在連線 GitHub Pages 檢查最新版本...';
+        }
+        try {
+          if ('serviceWorker' in navigator) {
+            const reg = await navigator.serviceWorker.getRegistration();
+            if (reg) reg.update().catch(() => {});
+          }
+          const res = await fetch(`./version.json?_t=${Date.now()}`, { cache: 'no-store' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const info = await res.json();
+          const remoteVer = String(info.version || '').trim();
+          if (remoteVer && compareSemver(remoteVer, APP_VERSION) > 0) {
+            statusEl.innerHTML = `<strong class="text-success">✨ 發現新版本 v${escapeHtml(remoteVer)}</strong>${info.updatedAt ? `（${escapeHtml(info.updatedAt)}）` : ''}${info.notes ? `<br/>更新內容：${escapeHtml(info.notes)}` : ''}`;
+            applyBtn.textContent = `立即更新至 v${remoteVer}`;
+            applyBtn.classList.remove('hidden');
+            if (!silent) showToast(`發現新版本 v${remoteVer}！`);
+          } else {
+            applyBtn.classList.add('hidden');
+            statusEl.textContent = `✅ 已是最新版本 v${APP_VERSION}（剛才檢查：${fmtHM()}）`;
+            if (!silent) showToast(`已是最新版本 v${APP_VERSION}`);
+          }
+        } catch (err) {
+          if (!silent) {
+            statusEl.textContent = `檢查更新失敗（${err.message || '網絡錯誤'}），可稍後再試。`;
+            showToast('檢查更新失敗');
+          }
+        } finally {
+          checkBtn.disabled = false;
+          checkBtn.textContent = '檢查更新';
+        }
+      }
+
+      async function applyAppUpdate() {
+        if (!navigator.onLine) {
+          showToast('目前離線，請有網絡時再更新');
+          return;
+        }
+        showToast('正在下載最新版本...');
+        try {
+          // Clear Service Worker caches only (localStorage user data & Google Sheet settings remain 100% intact)
+          if ('caches' in window) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map(k => caches.delete(k)));
+          }
+          if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map(r => r.unregister()));
+          }
+        } catch {}
+        window.location.reload();
+      }
+
+      document.getElementById('checkUpdateBtn').addEventListener('click', () => checkForAppUpdate(false));
+      document.getElementById('applyUpdateBtn').addEventListener('click', applyAppUpdate);
+      document.getElementById('forceReloadBtn').addEventListener('click', () => {
+        if (!navigator.onLine) { showToast('目前無網絡連線'); return; }
+        applyAppUpdate();
+      });
+
       // Register Service Worker for true offline cold launch
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
@@ -3218,10 +3329,13 @@
       recalculateAndRender(false, true);
       switchPage('ledger');
 
-      // On cold launch with internet, sync pending or pull newer cloud changes
-      if (navigator.onLine && isCloudConfigured() && cloudCfg.autoSync) {
-        if (cloudCfg.pendingSync) pushToCloud(true);
-        else pullFromCloud(true, true);
+      // On cold launch with internet, sync pending or pull newer cloud changes, and quietly check for updates
+      if (navigator.onLine) {
+        if (isCloudConfigured() && cloudCfg.autoSync) {
+          if (cloudCfg.pendingSync) pushToCloud(true);
+          else pullFromCloud(true, true);
+        }
+        setTimeout(() => checkForAppUpdate(true), 2500);
       }
     })();
   </script>
