@@ -764,7 +764,7 @@
           </div>
           <div>
             <label for="qTxAmount" class="field-label">金額 (HK$)</label>
-            <input id="qTxAmount" type="number" min="0.1" step="1" inputmode="decimal" required placeholder="輸入金額" class="field-input font-semibold" />
+            <input id="qTxAmount" type="number" min="0.01" step="any" inputmode="decimal" required placeholder="輸入金額" class="field-input font-semibold" />
           </div>
           <div>
             <label for="qTxDate" class="field-label">消費／入帳日期</label>
@@ -941,7 +941,7 @@
               <label for="inputSavings" class="font-medium">現有儲蓄（銀行現金）</label>
               <div class="flex items-center gap-1" style="width:130px;">
                 <span class="text-muted">HK$</span>
-                <input id="inputSavings" type="number" step="1000" min="0" inputmode="numeric" class="field-input field-input-sm text-right font-semibold" />
+                <input id="inputSavings" type="number" step="any" min="0" inputmode="decimal" class="field-input field-input-sm text-right font-semibold" />
               </div>
             </div>
             <input id="sliderSavings" type="range" min="0" max="500000" step="1000" />
@@ -952,7 +952,7 @@
               <label for="inputBuffer" class="font-medium">安全現金警戒線</label>
               <div class="flex items-center gap-1" style="width:130px;">
                 <span class="text-muted">HK$</span>
-                <input id="inputBuffer" type="number" step="1000" min="0" inputmode="numeric" class="field-input field-input-sm text-right font-semibold" />
+                <input id="inputBuffer" type="number" step="any" min="0" inputmode="decimal" class="field-input field-input-sm text-right font-semibold" />
               </div>
             </div>
             <input id="sliderBuffer" type="range" min="0" max="150000" step="1000" />
@@ -963,7 +963,7 @@
               <label for="inputIncomeDelta" class="font-medium">每月收入增減模擬</label>
               <div class="flex items-center gap-1" style="width:130px;">
                 <span class="text-muted">HK$</span>
-                <input id="inputIncomeDelta" type="number" step="500" inputmode="numeric" class="field-input field-input-sm text-right font-semibold" />
+                <input id="inputIncomeDelta" type="number" step="any" inputmode="decimal" class="field-input field-input-sm text-right font-semibold" />
               </div>
             </div>
             <input id="sliderIncomeDelta" type="range" min="-15000" max="30000" step="500" />
@@ -975,7 +975,7 @@
               <label for="inputVarMonthly" class="font-medium">日常浮動消費（每月）</label>
               <div class="flex items-center gap-1" style="width:130px;">
                 <span class="text-muted">HK$</span>
-                <input id="inputVarMonthly" type="number" step="500" min="0" inputmode="numeric" class="field-input field-input-sm text-right font-semibold" />
+                <input id="inputVarMonthly" type="number" step="any" min="0" inputmode="decimal" class="field-input field-input-sm text-right font-semibold" />
               </div>
             </div>
             <input id="sliderVarMonthly" type="range" min="0" max="30000" step="500" />
@@ -1098,15 +1098,15 @@
         <div class="grid grid-1-sm-2 grid-settings-core gap-3">
           <div>
             <label for="setSavings" class="field-label">現有儲蓄（銀行現金 HK$）</label>
-            <input id="setSavings" type="number" min="0" step="1000" inputmode="numeric" class="field-input font-semibold" />
+            <input id="setSavings" type="number" min="0" step="any" inputmode="decimal" class="field-input font-semibold" />
           </div>
           <div>
             <label for="setBuffer" class="field-label">安全現金警戒線 (HK$)</label>
-            <input id="setBuffer" type="number" min="0" step="1000" inputmode="numeric" class="field-input font-semibold" />
+            <input id="setBuffer" type="number" min="0" step="any" inputmode="decimal" class="field-input font-semibold" />
           </div>
           <div>
             <label for="setVarMonthly" class="field-label">每月日常浮動消費預算 (HK$)</label>
-            <input id="setVarMonthly" type="number" min="0" step="500" inputmode="numeric" class="field-input font-semibold" />
+            <input id="setVarMonthly" type="number" min="0" step="any" inputmode="decimal" class="field-input font-semibold" />
           </div>
           <div>
             <label for="setVarMethod" class="field-label">日常消費預設付款方式</label>
@@ -1256,12 +1256,24 @@
         return '週' + ['日', '一', '二', '三', '四', '五', '六'][new Date(y, m - 1, d).getDay()];
       }
       function ymOf(ymd) { return String(ymd || '').slice(0, 7); }
+      function round2(n) {
+        const v = Math.round((Number(n) || 0) * 100) / 100;
+        return Object.is(v, -0) ? 0 : v;
+      }
       function fmtHKD(n, showSign = false) {
-        const r = Math.round(n || 0);
-        const abs = Math.abs(r).toLocaleString('en-US');
+        const r = round2(n);
+        const hasCents = Math.abs(r - Math.trunc(r)) > 0.0001;
+        const abs = Math.abs(r).toLocaleString('en-US', {
+          minimumFractionDigits: hasCents ? 2 : 0,
+          maximumFractionDigits: 2,
+        });
         if (r < 0) return `-HK$${abs}`;
         if (showSign && r > 0) return `+HK$${abs}`;
         return `HK$${abs}`;
+      }
+      function setValIfNotFocused(id, val) {
+        const el = document.getElementById(id);
+        if (el && document.activeElement !== el) el.value = val;
       }
       function fmtCompactHKD(n) {
         const abs = Math.abs(n || 0);
@@ -2185,26 +2197,26 @@
         const s = state.settings;
         const slSav = document.getElementById('sliderSavings');
         if (s.initialSavings > Number(slSav.max)) slSav.max = Math.ceil(s.initialSavings / 50000) * 50000;
-        document.getElementById('inputSavings').value = s.initialSavings;
+        setValIfNotFocused('inputSavings', s.initialSavings);
         slSav.value = s.initialSavings;
-        document.getElementById('setSavings').value = s.initialSavings;
+        setValIfNotFocused('setSavings', s.initialSavings);
 
         const slBuf = document.getElementById('sliderBuffer');
         if (s.safetyBuffer > Number(slBuf.max)) slBuf.max = Math.ceil(s.safetyBuffer / 50000) * 50000;
-        document.getElementById('inputBuffer').value = s.safetyBuffer;
+        setValIfNotFocused('inputBuffer', s.safetyBuffer);
         slBuf.value = s.safetyBuffer;
-        document.getElementById('setBuffer').value = s.safetyBuffer;
+        setValIfNotFocused('setBuffer', s.safetyBuffer);
 
-        document.getElementById('inputIncomeDelta').value = s.incomeDelta;
+        setValIfNotFocused('inputIncomeDelta', s.incomeDelta);
         document.getElementById('sliderIncomeDelta').value = clamp(s.incomeDelta, -15000, 30000);
         const baseMonthlyInc = state.incomes.filter(i => i.enabled && i.type === 'monthly').reduce((a, i) => a + (Number(i.amount) || 0), 0);
         document.getElementById('incomeDeltaHint').textContent = `模擬每月固定收入：${fmtHKD(baseMonthlyInc + (Number(s.incomeDelta) || 0))}（原定 ${fmtHKD(baseMonthlyInc)}）`;
 
         const slVar = document.getElementById('sliderVarMonthly');
         if (s.variableMonthly > Number(slVar.max)) slVar.max = Math.ceil(s.variableMonthly / 10000) * 10000;
-        document.getElementById('inputVarMonthly').value = s.variableMonthly;
+        setValIfNotFocused('inputVarMonthly', s.variableMonthly);
         slVar.value = s.variableMonthly;
-        document.getElementById('setVarMonthly').value = s.variableMonthly;
+        setValIfNotFocused('setVarMonthly', s.variableMonthly);
         document.getElementById('varDailyHint').textContent = `約 ${fmtHKD((s.variableMonthly || 0) / 30)} / 日`;
 
         const opts = [{ id: 'cash', label: '現金 / 轉數快' }].concat(state.cards.map(c => ({ id: c.id, label: `💳 ${c.name}` })));
@@ -2657,9 +2669,9 @@
         if (!lightSliderMode) {
           syncSlidersAndSettingsUI();
         } else {
-          document.getElementById('setSavings').value = state.settings.initialSavings;
-          document.getElementById('setBuffer').value = state.settings.safetyBuffer;
-          document.getElementById('setVarMonthly').value = state.settings.variableMonthly;
+          setValIfNotFocused('setSavings', state.settings.initialSavings);
+          setValIfNotFocused('setBuffer', state.settings.safetyBuffer);
+          setValIfNotFocused('setVarMonthly', state.settings.variableMonthly);
           const isDiff = baselineSim && Math.abs(currentSim.endCash - baselineSim.endCash) >= 1;
           const badge = document.getElementById('simStatusBadge');
           badge.textContent = isDiff ? '模擬變動中' : '與基準一致';
@@ -2737,7 +2749,7 @@
             <div><label class="field-label">項目名稱</label><input name="name" required value="${escapeHtml(tx.name)}" placeholder="例如：午餐拉麵、超市買餸" class="field-input" /></div>
             <div class="grid grid-2 gap-3">
               <div><label class="field-label">分類</label><select name="category" class="field-input">${['膳食', '交通', '日用品', '購物', '娛樂', '醫療', '其他'].map(c => `<option value="${c}" ${(tx.category || '膳食') === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
-              <div><label class="field-label">金額 (HK$)</label><input name="amount" type="number" min="0.1" step="1" inputmode="decimal" required value="${tx.amount}" placeholder="0" class="field-input font-semibold" /></div>
+              <div><label class="field-label">金額 (HK$)</label><input name="amount" type="number" min="0.01" step="any" inputmode="decimal" required value="${tx.amount}" placeholder="0" class="field-input font-semibold" /></div>
             </div>
             <div id="mTxMethodWrap" class="${tx.type === 'income' ? 'hidden' : ''}"><label class="field-label">付款方式</label><select name="paymentMethod" class="field-input">${paymentOptionsHtml(tx.paymentMethod)}</select></div>
             <div><label class="field-label">備註（可選）</label><input name="note" value="${escapeHtml(tx.note || '')}" placeholder="商戶或備忘" class="field-input" /></div>
@@ -2787,8 +2799,8 @@
             <div id="mDueOffsetWrap" class="${card.dueMode === 'days_after' ? '' : 'hidden'}"><label class="field-label">截數日後幾多日還款</label><input name="dueDaysAfter" type="number" min="1" max="60" inputmode="numeric" value="${card.dueDaysAfter}" class="field-input" /></div>
             <div id="mCardPreview" class="surface-sub card-pad-sm text-muted"></div>
             <div class="grid grid-2 gap-3 divider-t">
-              <div><label class="field-label">已出月結單未還 (HK$)</label><input name="billedUnpaid" type="number" min="0" step="10" inputmode="decimal" value="${card.billedUnpaid || 0}" class="field-input" /></div>
-              <div><label class="field-label">今期未截數已簽 (HK$)</label><input name="unbilledCurrent" type="number" min="0" step="10" inputmode="decimal" value="${card.unbilledCurrent || 0}" class="field-input" /></div>
+              <div><label class="field-label">已出月結單未還 (HK$)</label><input name="billedUnpaid" type="number" min="0" step="any" inputmode="decimal" value="${card.billedUnpaid || 0}" class="field-input" /></div>
+              <div><label class="field-label">今期未截數已簽 (HK$)</label><input name="unbilledCurrent" type="number" min="0" step="any" inputmode="decimal" value="${card.unbilledCurrent || 0}" class="field-input" /></div>
             </div>
             <div class="flex justify-end gap-2" style="padding-top:6px;">
               <button type="button" id="mCancelBtn" class="btn-ghost">取消</button>
@@ -2837,7 +2849,7 @@
           <form id="activeModalForm" class="stack-3">
             <div><label class="field-label">支出項目名稱</label><input name="name" required value="${escapeHtml(exp.name)}" placeholder="例如：租金、保險、分期供款" class="field-input" /></div>
             <div class="grid grid-2 gap-3">
-              <div><label class="field-label">金額 (HK$)</label><input name="amount" type="number" min="0" step="10" inputmode="decimal" required value="${exp.amount}" class="field-input font-semibold" /></div>
+              <div><label class="field-label">金額 (HK$)</label><input name="amount" type="number" min="0" step="any" inputmode="decimal" required value="${exp.amount}" class="field-input font-semibold" /></div>
               <div><label class="field-label">每月扣數日 (1–31)</label><input name="dayOfMonth" type="number" min="1" max="31" inputmode="numeric" required value="${exp.dayOfMonth}" class="field-input" /></div>
             </div>
             <div class="grid grid-2 gap-3">
@@ -2885,7 +2897,7 @@
           <form id="activeModalForm" class="stack-3">
             <div><label class="field-label">預算名稱</label><input name="name" required value="${escapeHtml(fb.name)}" placeholder="例如：日本旅行、交稅、換手機" class="field-input" /></div>
             <div class="grid grid-2 gap-3">
-              <div><label class="field-label">預算金額 (HK$)</label><input name="amount" type="number" min="0" step="100" inputmode="decimal" required value="${fb.amount}" class="field-input font-semibold" /></div>
+              <div><label class="field-label">預算金額 (HK$)</label><input name="amount" type="number" min="0" step="any" inputmode="decimal" required value="${fb.amount}" class="field-input font-semibold" /></div>
               <div><label class="field-label">預計消費日期</label><input name="date" type="date" required value="${escapeHtml(fb.date)}" class="field-input" /></div>
             </div>
             <div><label class="field-label">付款方式</label><select name="paymentMethod" class="field-input">${paymentOptionsHtml(fb.paymentMethod)}</select></div>
@@ -2926,7 +2938,7 @@
             <div><label class="field-label">收入名稱</label><input name="name" required value="${escapeHtml(inc.name)}" placeholder="例如：每月人工、雙糧、花紅" class="field-input" /></div>
             <div class="grid grid-2 gap-3">
               <div><label class="field-label">收入頻率</label><select name="type" id="mIncType" class="field-input"><option value="monthly" ${inc.type === 'monthly' ? 'selected' : ''}>每月固定出糧</option><option value="one_off" ${inc.type === 'one_off' ? 'selected' : ''}>一次性收入</option></select></div>
-              <div><label class="field-label">金額 (HK$)</label><input name="amount" type="number" min="0" step="100" inputmode="decimal" required value="${inc.amount}" class="field-input font-semibold" /></div>
+              <div><label class="field-label">金額 (HK$)</label><input name="amount" type="number" min="0" step="any" inputmode="decimal" required value="${inc.amount}" class="field-input font-semibold" /></div>
             </div>
             <div id="mPayDayWrap" class="${inc.type === 'monthly' ? '' : 'hidden'}"><label class="field-label">每月出糧日 (1–31)</label><input name="payDay" type="number" min="1" max="31" inputmode="numeric" value="${inc.payDay || 28}" class="field-input" /></div>
             <div id="mIncDateWrap" class="${inc.type === 'one_off' ? '' : 'hidden'}"><label class="field-label">預計入帳日期</label><input name="date" type="date" value="${escapeHtml(inc.date || state.settings.startDate)}" class="field-input" /></div>
@@ -2977,10 +2989,10 @@
         const lines = [['日期', '星期', '收入(HKD)', '現金支出(HKD)', '信用卡還款(HKD)', '當日新簽卡數(HKD)', '銀行現金結餘(HKD)', '未還卡數(HKD)', '真實淨結餘(HKD)', '備註'].map(esc).join(',')];
         currentSim.days.forEach(d => {
           const notes = [];
-          d.incomeItems.forEach(i => notes.push(`收入:${i.label}(+${Math.round(i.amount)})`));
-          d.cardDueItems.forEach(i => notes.push(`還卡:${i.cardName}(-${Math.round(i.amount)})`));
-          d.cashOutItems.filter(i => !i.isVariable).forEach(i => notes.push(`${i.label}(-${Math.round(i.amount)})`));
-          lines.push([d.date, weekdayHK(d.date), Math.round(d.incomeTotal), Math.round(d.cashOutTotal), Math.round(d.cardDueTotal), Math.round(d.cardChargeTotal), Math.round(d.cashBalance), Math.round(d.unpaidCardDebt), Math.round(d.netBalance), notes.join(' | ')].map(esc).join(','));
+          d.incomeItems.forEach(i => notes.push(`收入:${i.label}(+${round2(i.amount)})`));
+          d.cardDueItems.forEach(i => notes.push(`還卡:${i.cardName}(-${round2(i.amount)})`));
+          d.cashOutItems.filter(i => !i.isVariable).forEach(i => notes.push(`${i.label}(-${round2(i.amount)})`));
+          lines.push([d.date, weekdayHK(d.date), round2(d.incomeTotal), round2(d.cashOutTotal), round2(d.cardDueTotal), round2(d.cardChargeTotal), round2(d.cashBalance), round2(d.unpaidCardDebt), round2(d.netBalance), notes.join(' | ')].map(esc).join(','));
         });
         downloadCsvFile(`daily_budget_projection_${state.settings.startDate}.csv`, lines);
       }
