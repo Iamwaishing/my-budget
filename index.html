@@ -648,6 +648,17 @@
     }
 
     /* Modal & Toast */
+    html.modal-open,
+    body.modal-open {
+      overflow: hidden !important;
+      overscroll-behavior: none;
+    }
+    body.modal-open {
+      position: fixed;
+      left: 0;
+      right: 0;
+      width: 100%;
+    }
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -658,12 +669,17 @@
       align-items: center;
       justify-content: center;
       padding: 12px;
+      overscroll-behavior: contain;
+      touch-action: none;
     }
     .modal-box {
       width: 100%;
       max-width: 440px;
-      max-height: 90vh;
+      max-height: 88vh;
       overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 16px;
@@ -1184,10 +1200,10 @@
             <h2 class="text-sm font-semibold">📱 版本資訊與檢查更新</h2>
             <p class="text-xs text-muted" style="margin-top:2px;">更新只會重新載入程式介面，不會刪除你的帳目或 Google Sheet 設定</p>
           </div>
-          <span id="appVersionPill" class="pill font-semibold">v1.0.3</span>
+          <span id="appVersionPill" class="pill font-semibold">v1.0.4</span>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div id="updateStatusMsg" class="text-muted">目前版本：v1.0.3（2026-12-27）</div>
+          <div id="updateStatusMsg" class="text-muted">目前版本：v1.0.4（2026-12-27）</div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button id="checkUpdateBtn" type="button" class="btn-primary">檢查更新</button>
@@ -1617,7 +1633,7 @@
         document.getElementById('mChoicePull').onclick = async () => { closeModal(); await pullFromCloud(false, false); };
         document.getElementById('mChoicePush').onclick = async () => { closeModal(); await pushToCloud(false); };
         document.getElementById('mChoiceLater').onclick = closeModal;
-        modalBackdrop.classList.remove('hidden');
+        openModalBackdrop();
       }
 
       function scheduleAutoSync() {
@@ -2743,9 +2759,39 @@
       const modalBackdrop = document.getElementById('modalBackdrop');
       const modalTitle = document.getElementById('modalTitle');
       const modalBody = document.getElementById('modalBody');
-      function closeModal() { modalBackdrop.classList.add('hidden'); modalBody.innerHTML = ''; }
+      let lockedScrollY = 0;
+
+      function openModalBackdrop() {
+        if (modalBackdrop.classList.contains('hidden')) {
+          lockedScrollY = window.scrollY || window.pageYOffset || 0;
+          document.documentElement.classList.add('modal-open');
+          document.body.classList.add('modal-open');
+          document.body.style.top = `-${lockedScrollY}px`;
+          modalBackdrop.classList.remove('hidden');
+        }
+        const box = modalBackdrop.querySelector('.modal-box');
+        if (box) box.scrollTop = 0;
+      }
+
+      function closeModal() {
+        if (modalBackdrop.classList.contains('hidden')) return;
+        modalBackdrop.classList.add('hidden');
+        modalBody.innerHTML = '';
+        document.documentElement.classList.remove('modal-open');
+        document.body.classList.remove('modal-open');
+        document.body.style.top = '';
+        window.scrollTo(0, lockedScrollY);
+      }
+
       document.getElementById('modalCloseBtn').onclick = closeModal;
       modalBackdrop.addEventListener('click', (e) => { if (e.target === modalBackdrop) closeModal(); });
+      modalBackdrop.addEventListener('touchmove', (e) => {
+        const box = e.target && e.target.closest ? e.target.closest('.modal-box') : null;
+        if (!box || box.scrollHeight <= box.clientHeight) {
+          e.preventDefault();
+        }
+      }, { passive: false });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
 
       function paymentOptionsHtml(selected) {
         const opts = [{ id: 'cash', label: '現金 / 轉數快（當日扣數）' }].concat(state.cards.map(c => ({ id: c.id, label: `💳 ${c.name}（截數 ${c.statementDay} 號）` })));
@@ -2775,7 +2821,7 @@
         document.getElementById('mGoSyncSettings').onclick = () => { closeModal(); switchPage('settings'); };
         document.getElementById('mPullNow').onclick = async () => { closeModal(); await pullFromCloud(false, false); };
         document.getElementById('mPushNow').onclick = async () => { closeModal(); await pushToCloud(false); };
-        modalBackdrop.classList.remove('hidden');
+        openModalBackdrop();
       }
 
       function openTxModal(editId = null) {
@@ -2823,7 +2869,7 @@
           recalculateAndRender();
           showToast(existing ? '已更新記賬' : '已儲存記賬');
         };
-        modalBackdrop.classList.remove('hidden');
+        openModalBackdrop();
       }
 
       function openCardModal(editId = null) {
@@ -2880,7 +2926,7 @@
           closeModal();
           recalculateAndRender();
         };
-        modalBackdrop.classList.remove('hidden');
+        openModalBackdrop();
       }
 
       function openFixedModal(editId = null) {
@@ -2928,7 +2974,7 @@
           closeModal();
           recalculateAndRender();
         };
-        modalBackdrop.classList.remove('hidden');
+        openModalBackdrop();
       }
 
       function openFutureModal(editId = null) {
@@ -2968,7 +3014,7 @@
           closeModal();
           recalculateAndRender();
         };
-        modalBackdrop.classList.remove('hidden');
+        openModalBackdrop();
       }
 
       function openIncomeModal(editId = null) {
@@ -3013,7 +3059,7 @@
           closeModal();
           recalculateAndRender();
         };
-        modalBackdrop.classList.remove('hidden');
+        openModalBackdrop();
       }
 
       // ============================================================
@@ -3245,7 +3291,7 @@
       // ============================================================
       // 11. VERSIONING, SERVICE WORKER & UPDATE CHECKER
       // ============================================================
-      const APP_VERSION = '1.0.3';
+      const APP_VERSION = '1.0.4';
       const APP_BUILD_DATE = '2026-12-27';
       document.getElementById('appVersionPill').textContent = `v${APP_VERSION}`;
       document.getElementById('updateStatusMsg').textContent = `目前版本：v${APP_VERSION}（${APP_BUILD_DATE}）`;
