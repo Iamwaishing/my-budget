@@ -1200,10 +1200,10 @@
             <h2 class="text-sm font-semibold">📱 版本資訊與檢查更新</h2>
             <p class="text-xs text-muted" style="margin-top:2px;">更新只會重新載入程式介面，不會刪除你的帳目或 Google Sheet 設定</p>
           </div>
-          <span id="appVersionPill" class="pill font-semibold">v1.0.4</span>
+          <span id="appVersionPill" class="pill font-semibold">v1.0.5</span>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div id="updateStatusMsg" class="text-muted">目前版本：v1.0.4（2026-12-27）</div>
+          <div id="updateStatusMsg" class="text-muted">目前版本：v1.0.5（2026-12-27）</div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button id="checkUpdateBtn" type="button" class="btn-primary">檢查更新</button>
@@ -1700,6 +1700,19 @@
           futureBudgets: Array.isArray(parsed.futureBudgets) ? parsed.futureBudgets : [],
           transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
         };
+        st.incomes = st.incomes.map(inc => {
+          if (inc && inc.type === 'part_time') {
+            return Object.assign({}, inc, {
+              dailyRate: Math.max(0, Number(inc.dailyRate) || 0),
+              defaultDays: Math.max(0, Number(inc.defaultDays) || 0),
+              payDay: clamp(Number(inc.payDay) || 7, 1, 31),
+              payTiming: inc.payTiming === 'same_month' ? 'same_month' : 'next_month',
+              monthlyRecords: (inc.monthlyRecords && typeof inc.monthlyRecords === 'object') ? inc.monthlyRecords : {},
+              enabled: inc.enabled !== false,
+            });
+          }
+          return inc;
+        });
         st.settings.startDate = todayYMD();
         if (typeof st.settings.deductTxFromVariableBudget !== 'boolean') st.settings.deductTxFromVariableBudget = true;
         return st;
@@ -1736,6 +1749,40 @@
       // ============================================================
       // 5. DAILY CASH FLOW PROJECTION ENGINE
       // ============================================================
+      function getPartTimePayDate(workYM, inc) {
+        const [wy, wm] = String(workYM).split('-').map(Number);
+        const payDay = clamp(Number(inc.payDay) || 7, 1, 31);
+        if (inc.payTiming === 'same_month') {
+          return formatYMD(wy, wm, Math.min(payDay, daysInMonth(wy, wm)));
+        }
+        const [py, pm] = addMonthsYM(wy, wm, 1);
+        return formatYMD(py, pm, Math.min(payDay, daysInMonth(py, pm)));
+      }
+
+      function getPartTimeMonthInfo(inc, workYM) {
+        const rec = (inc.monthlyRecords && inc.monthlyRecords[workYM]) || null;
+        const defRate = Math.max(0, Number(inc.dailyRate) || 0);
+        const defDays = Math.max(0, Number(inc.defaultDays) || 0);
+        const days = (rec && rec.days !== undefined && rec.days !== '' && rec.days !== null) ? Math.max(0, Number(rec.days) || 0) : defDays;
+        const dailyRate = (rec && rec.dailyRate !== undefined && rec.dailyRate !== '' && rec.dailyRate !== null) ? Math.max(0, Number(rec.dailyRate) || 0) : defRate;
+        const estimated = round2(days * dailyRate);
+        const isActual = !!(rec && rec.isActual && rec.actualAmount !== null && rec.actualAmount !== '' && rec.actualAmount !== undefined);
+        const actualAmount = isActual ? Math.max(0, Number(rec.actualAmount) || 0) : null;
+        const effectiveAmount = isActual ? actualAmount : estimated;
+        const isCustomized = !!(rec && (isActual || (rec.days !== undefined && rec.days !== '') || (rec.dailyRate !== undefined && rec.dailyRate !== '')));
+        const payDate = getPartTimePayDate(workYM, inc);
+        return { workYM, days, dailyRate, estimated, isActual, actualAmount, effectiveAmount, isCustomized, payDate, note: (rec && rec.note) || '' };
+      }
+
+      function getBaseMonthlyIncomeTotal(incomesList) {
+        return (incomesList || []).reduce((acc, inc) => {
+          if (!inc.enabled) return acc;
+          if (inc.type === 'monthly') return acc + (Number(inc.amount) || 0);
+          if (inc.type === 'part_time') return acc + round2((Number(inc.dailyRate) || 0) * (Number(inc.defaultDays) || 0));
+          return acc;
+        }, 0);
+      }
+
       function runProjection(dataState) {
         const startYMD = dataState.settings.startDate || todayYMD();
         const horizonMonths = clamp(Number(dataState.settings.horizonMonths) || 12, 1, 60);
@@ -1790,9 +1837,11 @@
           if (unbilled > 0) addCardCharge(card.id, startYMD, unbilled, '期初今期未截數簽賬', true, sched.currStmt, sched.unbilledDueDate);
         });
 
-        const enabledMonthlyIncomes = dataState.incomes.filter(i => i.enabled && i.type === 'monthly');
+        const enabledRecurringIncomes = dataState.incomes.filter(i => i.enabled && (i.type === 'monthly' || i.type === 'part_time'));
         const incomeDelta = Number(dataState.settings.incomeDelta) || 0;
-        const primaryPayDay = enabledMonthlyIncomes.length > 0 ? clamp(Number(enabledMonthlyIncomes[0].payDay) || 28, 1, 31) : 28;
+        const primaryPayDay = enabledRecurringIncomes.length > 0
+          ? clamp(Number(enabledRecurringIncomes[0].payDay) || (enabledRecurringIncomes[0].type === 'part_time' ? 7 : 28), 1, 31)
+          : 28;
 
         const ymList = [];
         const ymSeen = {};
@@ -1802,13 +1851,34 @@
           const [y, m] = ym.split('-').map(Number);
           const dim = daysInMonth(y, m);
           dataState.incomes.forEach(inc => {
-            if (!inc.enabled || inc.type !== 'monthly') return;
-            if (inc.startMonth && ym < inc.startMonth) return;
-            if (inc.endMonth && ym > inc.endMonth) return;
-            const idx = dayIndexByYMD[formatYMD(y, m, Math.min(clamp(Number(inc.payDay) || 28, 1, 31), dim))];
-            if (idx !== undefined && Number(inc.amount) > 0) {
-              days[idx].incomeTotal += Number(inc.amount);
-              days[idx].incomeItems.push({ label: inc.name, amount: Number(inc.amount) });
+            if (!inc.enabled) return;
+            if (inc.type === 'monthly') {
+              if (inc.startMonth && ym < inc.startMonth) return;
+              if (inc.endMonth && ym > inc.endMonth) return;
+              const idx = dayIndexByYMD[formatYMD(y, m, Math.min(clamp(Number(inc.payDay) || 28, 1, 31), dim))];
+              if (idx !== undefined && Number(inc.amount) > 0) {
+                days[idx].incomeTotal += Number(inc.amount);
+                days[idx].incomeItems.push({ label: inc.name, amount: Number(inc.amount) });
+              }
+            } else if (inc.type === 'part_time') {
+              const payYMD = formatYMD(y, m, Math.min(clamp(Number(inc.payDay) || 7, 1, 31), dim));
+              const idx = dayIndexByYMD[payYMD];
+              if (idx === undefined) return;
+              let workYM = ym;
+              if (inc.payTiming !== 'same_month') {
+                const [wy, wm] = addMonthsYM(y, m, -1);
+                workYM = `${wy}-${pad2(wm)}`;
+              }
+              if (inc.startMonth && workYM < inc.startMonth) return;
+              if (inc.endMonth && workYM > inc.endMonth) return;
+              const info = getPartTimeMonthInfo(inc, workYM);
+              if (info.effectiveAmount > 0) {
+                const label = info.isActual
+                  ? `${inc.name}（${workYM} 實收）`
+                  : `${inc.name}（${workYM} 預計 ${info.days}日×${fmtHKD(info.dailyRate)}）`;
+                days[idx].incomeTotal += info.effectiveAmount;
+                days[idx].incomeItems.push({ label, amount: info.effectiveAmount });
+              }
             }
           });
           if (incomeDelta !== 0) {
@@ -2267,8 +2337,8 @@
 
         setValIfNotFocused('inputIncomeDelta', s.incomeDelta);
         document.getElementById('sliderIncomeDelta').value = clamp(s.incomeDelta, -15000, 30000);
-        const baseMonthlyInc = state.incomes.filter(i => i.enabled && i.type === 'monthly').reduce((a, i) => a + (Number(i.amount) || 0), 0);
-        document.getElementById('incomeDeltaHint').textContent = `模擬每月固定收入：${fmtHKD(baseMonthlyInc + (Number(s.incomeDelta) || 0))}（原定 ${fmtHKD(baseMonthlyInc)}）`;
+        const baseMonthlyInc = getBaseMonthlyIncomeTotal(state.incomes);
+        document.getElementById('incomeDeltaHint').textContent = `模擬每月預計收入：${fmtHKD(baseMonthlyInc + (Number(s.incomeDelta) || 0))}（原定 ${fmtHKD(baseMonthlyInc)}）`;
 
         const slVar = document.getElementById('sliderVarMonthly');
         if (s.variableMonthly > Number(slVar.max)) slVar.max = Math.ceil(s.variableMonthly / 10000) * 10000;
@@ -2620,36 +2690,81 @@
         wrap.querySelectorAll('[data-jump-date]').forEach(el => { el.onclick = () => jumpToDate(el.dataset.jumpDate); });
       }
 
+      function getNextPendingWorkYM(inc, startYMD) {
+        const [sy, sm] = parseYMD(startYMD);
+        const [py, pm] = addMonthsYM(sy, sm, -1);
+        const prevYM = `${py}-${pad2(pm)}`;
+        if (getPartTimePayDate(prevYM, inc) >= startYMD) return prevYM;
+        return `${sy}-${pad2(sm)}`;
+      }
+
       function renderIncomeSection() {
-        const mTot = state.incomes.filter(x => x.enabled && x.type === 'monthly').reduce((s, x) => s + (Number(x.amount) || 0), 0);
+        const mTot = getBaseMonthlyIncomeTotal(state.incomes);
         const oTot = state.incomes.filter(x => x.enabled && x.type === 'one_off').reduce((s, x) => s + (Number(x.amount) || 0), 0);
-        document.getElementById('incomeSummaryText').textContent = `每月固定收入 ${fmtHKD(mTot)} ｜ 一次性額外收入 ${fmtHKD(oTot)}`;
+        document.getElementById('incomeSummaryText').textContent = `每月預計收入 ${fmtHKD(mTot)} ｜ 一次性額外收入 ${fmtHKD(oTot)}`;
         const wrap = document.getElementById('incomeListWrap');
         if (state.incomes.length === 0) { wrap.innerHTML = `<div class="empty-box">未設定收入項目。</div>`; return; }
-        wrap.innerHTML = state.incomes.map(inc => `
-          <div class="list-row sm-row text-xs ${inc.enabled ? '' : 'opacity-dim'}">
-            <div class="flex items-start gap-25 min-w-0">
-              <input type="checkbox" data-toggle-inc="${escapeHtml(inc.id)}" ${inc.enabled ? 'checked' : ''} style="margin-top:2px;" />
-              <div class="min-w-0 stack-2">
-                <div class="flex flex-wrap items-center gap-15">
-                  <span class="font-semibold text-sm">${escapeHtml(inc.name)}</span>
-                  <span class="pill">${inc.type === 'monthly' ? '每月固定' : '一次性'}</span>
+        const startYMD = state.settings.startDate || todayYMD();
+        wrap.innerHTML = state.incomes.map(inc => {
+          if (inc.type === 'part_time') {
+            const nextWorkYM = getNextPendingWorkYM(inc, startYMD);
+            const nextInfo = getPartTimeMonthInfo(inc, nextWorkYM);
+            const timingLbl = inc.payTiming === 'same_month' ? '當月' : '下月';
+            const statusTag = nextInfo.isActual
+              ? `<span class="pill text-success">🟢 ${nextWorkYM} 已實收</span>`
+              : `<span class="pill">🟡 ${nextWorkYM} 預計 ${nextInfo.days}日</span>`;
+            return `
+              <div class="list-row sm-row text-xs ${inc.enabled ? '' : 'opacity-dim'}">
+                <div class="flex items-start gap-25 min-w-0">
+                  <input type="checkbox" data-toggle-inc="${escapeHtml(inc.id)}" ${inc.enabled ? 'checked' : ''} style="margin-top:2px;" />
+                  <div class="min-w-0 stack-2">
+                    <div class="flex flex-wrap items-center gap-15">
+                      <span class="font-semibold text-sm">${escapeHtml(inc.name)}</span>
+                      <span class="pill pill-outline">兼職／浮動</span>
+                      ${statusTag}
+                    </div>
+                    <div class="text-muted">預設 ${fmtHKD(inc.dailyRate || 0)}／日 × ${inc.defaultDays || 0} 日 ｜ ${timingLbl} ${inc.payDay || 7} 號出糧</div>
+                    <div class="text-muted">下期出糧：<button type="button" data-jump-date="${nextInfo.payDate}" class="btn-link">${nextInfo.payDate}</button>（${nextWorkYM} 工作，${nextInfo.isActual ? '實收' : '預計'} ${fmtHKD(nextInfo.effectiveAmount)}）</div>
+                  </div>
                 </div>
-                <div class="text-muted">${inc.type === 'monthly' ? `每月 ${inc.payDay} 號出糧入帳` : `入帳日期：${inc.date}`}</div>
+                <div class="list-row-right sm-no-bt">
+                  <span class="text-base font-bold text-success">+${fmtHKD(nextInfo.effectiveAmount)}</span>
+                  <div class="flex flex-wrap items-center gap-15">
+                    <button type="button" data-pt-months="${escapeHtml(inc.id)}" class="btn-primary btn-sm">每月日數／實收</button>
+                    <button type="button" data-edit-inc="${escapeHtml(inc.id)}" class="btn-ghost btn-sm">編輯</button>
+                    <button type="button" data-del-inc="${escapeHtml(inc.id)}" class="btn-ghost btn-sm btn-danger">刪除</button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }
+          return `
+            <div class="list-row sm-row text-xs ${inc.enabled ? '' : 'opacity-dim'}">
+              <div class="flex items-start gap-25 min-w-0">
+                <input type="checkbox" data-toggle-inc="${escapeHtml(inc.id)}" ${inc.enabled ? 'checked' : ''} style="margin-top:2px;" />
+                <div class="min-w-0 stack-2">
+                  <div class="flex flex-wrap items-center gap-15">
+                    <span class="font-semibold text-sm">${escapeHtml(inc.name)}</span>
+                    <span class="pill">${inc.type === 'monthly' ? '每月固定' : '一次性'}</span>
+                  </div>
+                  <div class="text-muted">${inc.type === 'monthly' ? `每月 ${inc.payDay} 號出糧入帳` : `入帳日期：${inc.date}`}</div>
+                </div>
+              </div>
+              <div class="list-row-right sm-no-bt">
+                <span class="text-base font-bold text-success">+${fmtHKD(inc.amount)}</span>
+                <div class="flex items-center gap-15">
+                  <button type="button" data-edit-inc="${escapeHtml(inc.id)}" class="btn-ghost btn-sm">編輯</button>
+                  <button type="button" data-del-inc="${escapeHtml(inc.id)}" class="btn-ghost btn-sm btn-danger">刪除</button>
+                </div>
               </div>
             </div>
-            <div class="list-row-right sm-no-bt">
-              <span class="text-base font-bold text-success">+${fmtHKD(inc.amount)}</span>
-              <div class="flex items-center gap-15">
-                <button type="button" data-edit-inc="${escapeHtml(inc.id)}" class="btn-ghost btn-sm">編輯</button>
-                <button type="button" data-del-inc="${escapeHtml(inc.id)}" class="btn-ghost btn-sm btn-danger">刪除</button>
-              </div>
-            </div>
-          </div>
-        `).join('');
+          `;
+        }).join('');
         wrap.querySelectorAll('[data-toggle-inc]').forEach(el => { el.onchange = () => { const x = state.incomes.find(i => i.id === el.dataset.toggleInc); if (x) { x.enabled = el.checked; recalculateAndRender(); } }; });
+        wrap.querySelectorAll('[data-pt-months]').forEach(el => { el.onclick = () => openPartTimeMonthsModal(el.dataset.ptMonths); });
         wrap.querySelectorAll('[data-edit-inc]').forEach(el => { el.onclick = () => openIncomeModal(el.dataset.editInc); });
         wrap.querySelectorAll('[data-del-inc]').forEach(el => { el.onclick = () => { state.incomes = state.incomes.filter(i => i.id !== el.dataset.delInc); recalculateAndRender(); }; });
+        wrap.querySelectorAll('[data-jump-date]').forEach(el => { el.onclick = () => jumpToDate(el.dataset.jumpDate); });
       }
 
       function renderDailySection() {
@@ -3019,17 +3134,78 @@
 
       function openIncomeModal(editId = null) {
         const existing = editId ? state.incomes.find(x => x.id === editId) : null;
-        const inc = existing || { name: '', type: 'monthly', amount: 25000, payDay: 28, date: addDaysYMD(state.settings.startDate, 30), enabled: true };
+        const inc = existing || {
+          name: '',
+          type: 'part_time',
+          amount: 25000,
+          dailyRate: 650,
+          defaultDays: 15,
+          payTiming: 'next_month',
+          payDay: 7,
+          date: addDaysYMD(state.settings.startDate, 30),
+          monthlyRecords: {},
+          enabled: true,
+        };
+        const isPtInit = inc.type === 'part_time';
+        const isMInit = inc.type === 'monthly';
+        const isOInit = inc.type === 'one_off';
+        const initMonthlyPayDay = isMInit ? (inc.payDay || 28) : 28;
+        const initPtPayDay = isPtInit ? (inc.payDay || 7) : 7;
+        const initPayTiming = inc.payTiming === 'same_month' ? 'same_month' : 'next_month';
+        const initDailyRate = inc.dailyRate !== undefined && inc.dailyRate !== null ? inc.dailyRate : 650;
+        const initDefaultDays = inc.defaultDays !== undefined && inc.defaultDays !== null ? inc.defaultDays : 15;
+
         modalTitle.textContent = existing ? '編輯收入項目' : '新增收入項目';
         modalBody.innerHTML = `
           <form id="activeModalForm" class="stack-3">
-            <div><label class="field-label">收入名稱</label><input name="name" required value="${escapeHtml(inc.name)}" placeholder="例如：每月人工、雙糧、花紅" class="field-input" /></div>
-            <div class="grid grid-2 gap-3">
-              <div><label class="field-label">收入頻率</label><select name="type" id="mIncType" class="field-input"><option value="monthly" ${inc.type === 'monthly' ? 'selected' : ''}>每月固定出糧</option><option value="one_off" ${inc.type === 'one_off' ? 'selected' : ''}>一次性收入</option></select></div>
-              <div><label class="field-label">金額 (HK$)</label><input name="amount" type="number" min="0" step="any" inputmode="decimal" required value="${inc.amount}" class="field-input font-semibold" /></div>
+            <div><label class="field-label">收入名稱</label><input name="name" required value="${escapeHtml(inc.name)}" placeholder="例如：Part-time 人工、每月人工、雙糧" class="field-input" /></div>
+            <div>
+              <label class="field-label">收入模式</label>
+              <select name="type" id="mIncType" class="field-input">
+                <option value="part_time" ${isPtInit ? 'selected' : ''}>兼職／浮動人工（按日預計＋填實收）</option>
+                <option value="monthly" ${isMInit ? 'selected' : ''}>每月固定出糧</option>
+                <option value="one_off" ${isOInit ? 'selected' : ''}>一次性收入</option>
+              </select>
             </div>
-            <div id="mPayDayWrap" class="${inc.type === 'monthly' ? '' : 'hidden'}"><label class="field-label">每月出糧日 (1–31)</label><input name="payDay" type="number" min="1" max="31" inputmode="numeric" value="${inc.payDay || 28}" class="field-input" /></div>
-            <div id="mIncDateWrap" class="${inc.type === 'one_off' ? '' : 'hidden'}"><label class="field-label">預計入帳日期</label><input name="date" type="date" value="${escapeHtml(inc.date || state.settings.startDate)}" class="field-input" /></div>
+            <div id="mFixedAmtWrap" class="${isPtInit ? 'hidden' : ''}">
+              <label class="field-label">金額 (HK$)</label>
+              <input name="amount" id="mIncAmount" type="number" min="0" step="any" inputmode="decimal" ${isPtInit ? '' : 'required'} value="${inc.amount || 0}" class="field-input font-semibold" />
+            </div>
+            <div id="mPayDayWrap" class="${isMInit ? '' : 'hidden'}">
+              <label class="field-label">每月出糧日 (1–31)</label>
+              <input name="payDay" type="number" min="1" max="31" inputmode="numeric" value="${initMonthlyPayDay}" class="field-input" />
+            </div>
+            <div id="mIncDateWrap" class="${isOInit ? '' : 'hidden'}">
+              <label class="field-label">預計入帳日期</label>
+              <input name="date" type="date" value="${escapeHtml(inc.date || state.settings.startDate)}" class="field-input" />
+            </div>
+            <div id="mPartTimeWrap" class="stack-3 ${isPtInit ? '' : 'hidden'}">
+              <div class="grid grid-2 gap-3">
+                <div>
+                  <label class="field-label">每日預計人工 (HK$)</label>
+                  <input name="dailyRate" id="mPtDailyRate" type="number" min="0" step="any" inputmode="decimal" ${isPtInit ? 'required' : ''} value="${initDailyRate}" class="field-input font-semibold" />
+                </div>
+                <div>
+                  <label class="field-label">預設每月返工日數</label>
+                  <input name="defaultDays" id="mPtDefaultDays" type="number" min="0" max="31" step="any" inputmode="decimal" ${isPtInit ? 'required' : ''} value="${initDefaultDays}" class="field-input font-semibold" />
+                </div>
+              </div>
+              <div class="grid grid-2 gap-3">
+                <div>
+                  <label class="field-label">出糧時間</label>
+                  <select name="payTiming" id="mPtPayTiming" class="field-input">
+                    <option value="next_month" ${initPayTiming === 'next_month' ? 'selected' : ''}>下月出糧</option>
+                    <option value="same_month" ${initPayTiming === 'same_month' ? 'selected' : ''}>當月出糧</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label">每月出糧日 (1–31)</label>
+                  <input name="ptPayDay" id="mPtPayDay" type="number" min="1" max="31" inputmode="numeric" value="${initPtPayDay}" class="field-input" />
+                </div>
+              </div>
+              <div id="mPtPreview" class="pill" style="display:block;padding:8px 10px;border-radius:10px;line-height:1.5;"></div>
+              <div class="text-xxs text-muted">💡 儲存後，可隨時按「每月日數／實收」逐月修改返工日數，出糧後直接改寫真實金額。</div>
+            </div>
             <div class="flex justify-end gap-2" style="padding-top:6px;">
               <button type="button" id="mCancelBtn" class="btn-ghost">取消</button>
               <button type="submit" class="btn-primary">儲存</button>
@@ -3037,27 +3213,248 @@
           </form>
         `;
         const form = document.getElementById('activeModalForm');
-        document.getElementById('mIncType').onchange = (e) => {
-          const isM = e.target.value === 'monthly';
-          document.getElementById('mPayDayWrap').classList.toggle('hidden', !isM);
-          document.getElementById('mIncDateWrap').classList.toggle('hidden', isM);
+        const typeSel = document.getElementById('mIncType');
+        const amtInput = document.getElementById('mIncAmount');
+        const rateInput = document.getElementById('mPtDailyRate');
+        const daysInput = document.getElementById('mPtDefaultDays');
+        const timingSel = document.getElementById('mPtPayTiming');
+        const ptPayDayInput = document.getElementById('mPtPayDay');
+        const previewEl = document.getElementById('mPtPreview');
+
+        const updatePtPreview = () => {
+          const r = Math.max(0, Number(rateInput.value) || 0);
+          const d = Math.max(0, Number(daysInput.value) || 0);
+          const est = round2(r * d);
+          const pDay = clamp(Number(ptPayDayInput.value) || 7, 1, 31);
+          const timing = timingSel.value === 'same_month' ? 'same_month' : 'next_month';
+          const sampleYM = ymOf(state.settings.startDate || todayYMD());
+          const samplePay = getPartTimePayDate(sampleYM, { payDay: pDay, payTiming: timing });
+          previewEl.textContent = `預設每月預計：${fmtHKD(est)}（${d} 日 × ${fmtHKD(r)}）｜例：${sampleYM} 工作於 ${samplePay} 出糧`;
         };
+        const syncTypeVisibility = () => {
+          const t = typeSel.value;
+          const isPt = t === 'part_time';
+          const isM = t === 'monthly';
+          const isO = t === 'one_off';
+          document.getElementById('mFixedAmtWrap').classList.toggle('hidden', isPt);
+          document.getElementById('mPayDayWrap').classList.toggle('hidden', !isM);
+          document.getElementById('mIncDateWrap').classList.toggle('hidden', !isO);
+          document.getElementById('mPartTimeWrap').classList.toggle('hidden', !isPt);
+          amtInput.required = !isPt;
+          rateInput.required = isPt;
+          daysInput.required = isPt;
+          if (isPt) updatePtPreview();
+        };
+        typeSel.onchange = syncTypeVisibility;
+        [rateInput, daysInput, timingSel, ptPayDayInput].forEach(el => el.addEventListener('input', updatePtPreview));
+        timingSel.addEventListener('change', updatePtPreview);
+        syncTypeVisibility();
+
         document.getElementById('mCancelBtn').onclick = closeModal;
         form.onsubmit = (e) => {
           e.preventDefault();
           const fd = new FormData(form);
-          const payload = {
-            id: existing ? existing.id : uid('inc'),
-            name: String(fd.get('name')).trim() || '收入',
-            type: fd.get('type') === 'one_off' ? 'one_off' : 'monthly',
-            amount: Math.max(0, Number(fd.get('amount')) || 0),
-            payDay: clamp(Number(fd.get('payDay')) || 28, 1, 31),
-            date: String(fd.get('date')) || state.settings.startDate,
-            startMonth: '', endMonth: '', enabled: existing ? existing.enabled : true,
-          };
+          const t = String(fd.get('type') || 'monthly');
+          let payload;
+          if (t === 'part_time') {
+            const dailyRate = Math.max(0, Number(fd.get('dailyRate')) || 0);
+            const defaultDays = Math.max(0, Number(fd.get('defaultDays')) || 0);
+            payload = {
+              id: existing ? existing.id : uid('inc'),
+              name: String(fd.get('name')).trim() || 'Part-time 人工',
+              type: 'part_time',
+              dailyRate,
+              defaultDays,
+              amount: round2(dailyRate * defaultDays),
+              payTiming: fd.get('payTiming') === 'same_month' ? 'same_month' : 'next_month',
+              payDay: clamp(Number(fd.get('ptPayDay')) || 7, 1, 31),
+              date: '',
+              monthlyRecords: (existing && existing.monthlyRecords && typeof existing.monthlyRecords === 'object') ? clone(existing.monthlyRecords) : {},
+              startMonth: (existing && existing.startMonth) || '',
+              endMonth: (existing && existing.endMonth) || '',
+              enabled: existing ? existing.enabled : true,
+            };
+          } else {
+            payload = {
+              id: existing ? existing.id : uid('inc'),
+              name: String(fd.get('name')).trim() || '收入',
+              type: t === 'one_off' ? 'one_off' : 'monthly',
+              amount: Math.max(0, Number(fd.get('amount')) || 0),
+              payDay: clamp(Number(fd.get('payDay')) || 28, 1, 31),
+              date: String(fd.get('date')) || state.settings.startDate,
+              startMonth: (existing && existing.startMonth) || '',
+              endMonth: (existing && existing.endMonth) || '',
+              enabled: existing ? existing.enabled : true,
+            };
+          }
           if (existing) Object.assign(existing, payload); else state.incomes.push(payload);
           closeModal();
           recalculateAndRender();
+          if (t === 'part_time' && !existing) {
+            showToast('已新增兼職收入，可按「每月日數／實收」逐月微調');
+          }
+        };
+        openModalBackdrop();
+      }
+
+      function openPartTimeMonthsModal(incId, includeEarlier = false) {
+        const inc = state.incomes.find(x => x.id === incId && x.type === 'part_time');
+        if (!inc) return;
+        const startYMD = state.settings.startDate || todayYMD();
+        const nextWorkYM = getNextPendingWorkYM(inc, startYMD);
+        const [baseY, baseM] = nextWorkYM.split('-').map(Number);
+
+        const ymList = [];
+        const startOffset = includeEarlier ? -2 : 0;
+        for (let offset = startOffset; offset < 12; offset++) {
+          const [y, m] = addMonthsYM(baseY, baseM, offset);
+          ymList.push(`${y}-${pad2(m)}`);
+        }
+
+        const timingLbl = inc.payTiming === 'same_month' ? '當月' : '下月';
+        const defRate = Math.max(0, Number(inc.dailyRate) || 0);
+        const defDays = Math.max(0, Number(inc.defaultDays) || 0);
+
+        modalTitle.textContent = `${inc.name}｜每月日數／實收`;
+        modalBody.innerHTML = `
+          <form id="activeModalForm" class="stack-3">
+            <div class="flex flex-wrap items-center justify-between gap-2" style="background:var(--secondary);padding:8px 10px;border-radius:10px;">
+              <div class="text-xxs text-muted">
+                預設：<strong style="color:var(--foreground);">${fmtHKD(defRate)}／日 × ${defDays} 日</strong> ｜ ${timingLbl} ${inc.payDay || 7} 號出糧
+              </div>
+              <button type="button" id="ptToggleEarlierBtn" class="btn-ghost btn-sm">${includeEarlier ? '隱藏過去月份' : '顯示過去 2 個月'}</button>
+            </div>
+            <div class="stack-25" id="ptMonthsList">
+              ${ymList.map(ym => {
+                const info = getPartTimeMonthInfo(inc, ym);
+                const pillHtml = info.isActual
+                  ? `<span class="pill text-success" data-pt-pill="${ym}">🟢 實收 ${fmtHKD(info.effectiveAmount)}</span>`
+                  : `<span class="pill" data-pt-pill="${ym}">🟡 預計 ${fmtHKD(info.effectiveAmount)}</span>`;
+                return `
+                  <div class="list-row stack-2" data-pt-row="${ym}" style="padding:10px;">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span class="font-semibold text-sm">${ym} 工作</span>
+                        <span class="text-xxs text-muted" style="margin-left:6px;">→ ${info.payDate} 出糧</span>
+                      </div>
+                      ${pillHtml}
+                    </div>
+                    <div class="grid grid-2 gap-2">
+                      <div>
+                        <label class="field-label">預計返工日數</label>
+                        <input type="number" min="0" max="31" step="any" inputmode="decimal" data-pt-days="${ym}" value="${info.days}" class="field-input" />
+                      </div>
+                      <div>
+                        <label class="field-label">每日預計人工 (HK$)</label>
+                        <input type="number" min="0" step="any" inputmode="decimal" data-pt-rate="${ym}" value="${info.dailyRate}" class="field-input" />
+                      </div>
+                    </div>
+                    <div class="stack-2" style="padding-top:4px;border-top:1px dashed var(--border);">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label class="flex items-center gap-2 text-xs font-semibold" style="cursor:pointer;">
+                          <input type="checkbox" data-pt-isactual="${ym}" ${info.isActual ? 'checked' : ''} />
+                          <span>已出糧，改用真實金額</span>
+                        </label>
+                        <span class="text-xxs text-muted" data-pt-est="${ym}">預計：${fmtHKD(info.estimated)}</span>
+                      </div>
+                      <div data-pt-actual-wrap="${ym}" class="${info.isActual ? '' : 'hidden'}">
+                        <label class="field-label">真實出糧金額 (HK$)</label>
+                        <input type="number" min="0" step="any" inputmode="decimal" data-pt-actual="${ym}" value="${info.isActual ? info.actualAmount : ''}" placeholder="填寫實際入帳金額，例如 ${info.estimated}" class="field-input font-semibold" ${info.isActual ? 'required' : ''} />
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <div class="flex justify-end gap-2" style="position:sticky;bottom:-16px;background:var(--card);padding:10px 0 4px;border-top:1px solid var(--border);margin-top:4px;">
+              <button type="button" id="mCancelBtn" class="btn-ghost">取消</button>
+              <button type="submit" class="btn-primary">儲存全部月份</button>
+            </div>
+          </form>
+        `;
+
+        const form = document.getElementById('activeModalForm');
+        document.getElementById('mCancelBtn').onclick = closeModal;
+        document.getElementById('ptToggleEarlierBtn').onclick = () => {
+          openPartTimeMonthsModal(incId, !includeEarlier);
+        };
+
+        const updateRowPreview = (ym) => {
+          const daysEl = form.querySelector(`[data-pt-days="${ym}"]`);
+          const rateEl = form.querySelector(`[data-pt-rate="${ym}"]`);
+          const isActEl = form.querySelector(`[data-pt-isactual="${ym}"]`);
+          const actWrap = form.querySelector(`[data-pt-actual-wrap="${ym}"]`);
+          const actEl = form.querySelector(`[data-pt-actual="${ym}"]`);
+          const pillEl = form.querySelector(`[data-pt-pill="${ym}"]`);
+          const estEl = form.querySelector(`[data-pt-est="${ym}"]`);
+
+          const d = Math.max(0, Number(daysEl.value) || 0);
+          const r = Math.max(0, Number(rateEl.value) || 0);
+          const est = round2(d * r);
+          estEl.textContent = `預計：${fmtHKD(est)}`;
+          actEl.placeholder = `填寫實際入帳金額，例如 ${est}`;
+
+          const checked = isActEl.checked;
+          actWrap.classList.toggle('hidden', !checked);
+          actEl.required = checked;
+          if (checked) {
+            const hasAct = actEl.value !== '' && actEl.value !== null;
+            const actVal = hasAct ? Math.max(0, Number(actEl.value) || 0) : est;
+            pillEl.className = 'pill text-success';
+            pillEl.textContent = hasAct ? `🟢 實收 ${fmtHKD(actVal)}` : `🟢 待填實收`;
+          } else {
+            pillEl.className = 'pill';
+            pillEl.textContent = `🟡 預計 ${fmtHKD(est)}`;
+          }
+        };
+
+        ymList.forEach(ym => {
+          const daysEl = form.querySelector(`[data-pt-days="${ym}"]`);
+          const rateEl = form.querySelector(`[data-pt-rate="${ym}"]`);
+          const isActEl = form.querySelector(`[data-pt-isactual="${ym}"]`);
+          const actEl = form.querySelector(`[data-pt-actual="${ym}"]`);
+          daysEl.addEventListener('input', () => updateRowPreview(ym));
+          rateEl.addEventListener('input', () => updateRowPreview(ym));
+          actEl.addEventListener('input', () => updateRowPreview(ym));
+          isActEl.addEventListener('change', () => {
+            updateRowPreview(ym);
+            if (isActEl.checked && actEl.value === '') {
+              actEl.focus();
+            }
+          });
+        });
+
+        form.onsubmit = (e) => {
+          e.preventDefault();
+          const nextRecords = Object.assign({}, (inc.monthlyRecords && typeof inc.monthlyRecords === 'object') ? inc.monthlyRecords : {});
+          ymList.forEach(ym => {
+            const daysEl = form.querySelector(`[data-pt-days="${ym}"]`);
+            const rateEl = form.querySelector(`[data-pt-rate="${ym}"]`);
+            const isActEl = form.querySelector(`[data-pt-isactual="${ym}"]`);
+            const actEl = form.querySelector(`[data-pt-actual="${ym}"]`);
+
+            const d = Math.max(0, Number(daysEl.value) || 0);
+            const r = Math.max(0, Number(rateEl.value) || 0);
+            const isAct = isActEl.checked && actEl.value !== '';
+            const actVal = isAct ? Math.max(0, Number(actEl.value) || 0) : null;
+            const existingNote = (nextRecords[ym] && nextRecords[ym].note) || '';
+
+            if (isAct || d !== defDays || r !== defRate || existingNote) {
+              nextRecords[ym] = {
+                days: d,
+                dailyRate: r,
+                actualAmount: actVal,
+                isActual: isAct,
+                note: existingNote,
+              };
+            } else {
+              delete nextRecords[ym];
+            }
+          });
+          inc.monthlyRecords = nextRecords;
+          closeModal();
+          recalculateAndRender();
+          showToast(`已更新「${inc.name}」每月日數／實收`);
         };
         openModalBackdrop();
       }
@@ -3120,8 +3517,8 @@
         const updateHints = (v) => {
           if (settingKey === 'variableMonthly') document.getElementById('varDailyHint').textContent = `約 ${fmtHKD(v / 30)} / 日`;
           if (settingKey === 'incomeDelta') {
-            const base = state.incomes.filter(i => i.enabled && i.type === 'monthly').reduce((a, i) => a + (Number(i.amount) || 0), 0);
-            document.getElementById('incomeDeltaHint').textContent = `模擬每月固定收入：${fmtHKD(base + v)}（原定 ${fmtHKD(base)}）`;
+            const base = getBaseMonthlyIncomeTotal(state.incomes);
+            document.getElementById('incomeDeltaHint').textContent = `模擬每月預計收入：${fmtHKD(base + v)}（原定 ${fmtHKD(base)}）`;
           }
         };
         slider.addEventListener('input', () => {
@@ -3291,7 +3688,7 @@
       // ============================================================
       // 11. VERSIONING, SERVICE WORKER & UPDATE CHECKER
       // ============================================================
-      const APP_VERSION = '1.0.4';
+      const APP_VERSION = '1.0.5';
       const APP_BUILD_DATE = '2026-12-27';
       document.getElementById('appVersionPill').textContent = `v${APP_VERSION}`;
       document.getElementById('updateStatusMsg').textContent = `目前版本：v${APP_VERSION}（${APP_BUILD_DATE}）`;
