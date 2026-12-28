@@ -739,23 +739,45 @@
 
   <main class="container app-main">
 
+    <!-- Auto-Update Available Banner (shown automatically on launch/resume when newer version exists) -->
+    <div id="appUpdateBanner" class="surface-card card-pad-sm hidden" style="margin-bottom:14px;border-left:4px solid var(--success);">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div id="updateBannerTitle" class="text-xs font-bold text-success">✨ 發現新版本</div>
+          <div id="updateBannerNotes" class="text-xxs text-muted" style="margin-top:2px;"></div>
+        </div>
+        <div class="flex items-center gap-15 shrink-0">
+          <button id="bannerApplyUpdateBtn" type="button" class="btn-primary btn-sm" style="background:var(--success);">立即更新</button>
+          <button id="bannerDismissUpdateBtn" type="button" class="btn-ghost btn-sm">稍後</button>
+        </div>
+      </div>
+    </div>
+
     <!-- ============================================================ -->
     <!-- PAGE 1: 記賬 (LEDGER)                                        -->
     <!-- ============================================================ -->
     <section id="page-ledger" class="app-page stack-4">
 
-      <div class="grid grid-1-sm-3 gap-25">
-        <div class="surface-card card-pad-sm span-mobile-2">
+      <div class="grid grid-kpi gap-25">
+        <div class="surface-card card-pad-sm">
+          <div class="text-xs text-muted">每日可用金額</div>
+          <div id="ledgerDailyAvail" class="text-lg font-bold text-success" style="margin-top:4px;">HK$0</div>
+          <div id="ledgerDailyAvailSub" class="text-xxs text-muted truncate" style="margin-top:3px;">-</div>
+        </div>
+        <div class="surface-card card-pad-sm">
           <div class="text-xs text-muted">今日銀行現金結餘</div>
-          <div id="ledgerTodayCash" class="text-xl font-bold" style="margin-top:4px;">HK$0</div>
+          <div id="ledgerTodayCash" class="text-lg font-bold" style="margin-top:4px;">HK$0</div>
+          <div class="text-xxs text-muted truncate" style="margin-top:3px;">扣除今日現金支出後</div>
         </div>
         <div class="surface-card card-pad-sm">
           <div class="text-xs text-muted">本月已記帳支出</div>
           <div id="ledgerMonthSpent" class="text-lg font-bold" style="margin-top:4px;">HK$0</div>
+          <div id="ledgerMonthSpentSub" class="text-xxs text-muted truncate" style="margin-top:3px;">-</div>
         </div>
         <div class="surface-card card-pad-sm">
           <div class="text-xs text-muted">30 日內待還卡數</div>
           <div id="ledgerNext30Card" class="text-lg font-bold" style="margin-top:4px;">HK$0</div>
+          <div class="text-xxs text-muted truncate" style="margin-top:3px;">未來 30 日到期卡數</div>
         </div>
       </div>
 
@@ -1141,7 +1163,7 @@
       <div class="surface-card" style="overflow:hidden;">
         <div role="tablist" class="subtabs-bar custom-scroll">
           <button type="button" role="tab" data-stab="cards" class="subtab-btn is-active">信用卡設定</button>
-          <button type="button" role="tab" data-stab="fixed" class="subtab-btn">每月固定支出</button>
+          <button type="button" role="tab" data-stab="fixed" class="subtab-btn">固定支出</button>
           <button type="button" role="tab" data-stab="future" class="subtab-btn">未來特別預算</button>
           <button type="button" role="tab" data-stab="income" class="subtab-btn">出糧日與收入</button>
         </div>
@@ -1161,7 +1183,7 @@
           <div id="spanel-fixed" class="spanel hidden stack-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 class="text-sm font-semibold">每月固定支出</h3>
+                <h3 class="text-sm font-semibold">固定支出（每月／每 X 個月）</h3>
                 <p id="fixedSummaryText" class="text-xs text-muted"></p>
               </div>
               <button id="addFixedBtn" type="button" class="btn-primary" style="height:32px;padding:0 12px;">+ 新增固定支出</button>
@@ -1198,12 +1220,12 @@
         <div class="flex flex-wrap items-center justify-between gap-2 divider-b">
           <div>
             <h2 class="text-sm font-semibold">📱 版本資訊與檢查更新</h2>
-            <p class="text-xs text-muted" style="margin-top:2px;">更新只會重新載入程式介面，不會刪除你的帳目或 Google Sheet 設定</p>
+            <p class="text-xs text-muted" style="margin-top:2px;">每次打開 App 會自動檢查更新；更新只會重載介面，不會刪除帳目或 Google Sheet 設定</p>
           </div>
-          <span id="appVersionPill" class="pill font-semibold">v1.0.5</span>
+          <span id="appVersionPill" class="pill font-semibold">v1.0.6</span>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div id="updateStatusMsg" class="text-muted">目前版本：v1.0.5（2026-12-27）</div>
+          <div id="updateStatusMsg" class="text-muted">目前版本：v1.0.6（2026-12-28）</div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button id="checkUpdateBtn" type="button" class="btn-primary">檢查更新</button>
@@ -1713,6 +1735,10 @@
           }
           return inc;
         });
+        st.fixedExpenses = st.fixedExpenses.map(exp => Object.assign({}, exp, {
+          intervalMonths: clamp(Math.round(Number(exp && exp.intervalMonths) || 1), 1, 24),
+          enabled: exp && exp.enabled !== false,
+        }));
         st.settings.startDate = todayYMD();
         if (typeof st.settings.deductTxFromVariableBudget !== 'boolean') st.settings.deductTxFromVariableBudget = true;
         return st;
@@ -1783,10 +1809,43 @@
         }, 0);
       }
 
+      function getFixedIntervalMonths(exp) {
+        return clamp(Math.round(Number(exp && exp.intervalMonths) || 1), 1, 24);
+      }
+
+      function isFixedExpenseDueInMonth(exp, ym, defaultStartYM) {
+        if (exp.startMonth && ym < exp.startMonth) return false;
+        if (exp.endMonth && ym > exp.endMonth) return false;
+        const interval = getFixedIntervalMonths(exp);
+        if (interval <= 1) return true;
+        const anchor = (exp.startMonth && /^\d{4}-\d{2}$/.test(exp.startMonth)) ? exp.startMonth : defaultStartYM;
+        const [y, m] = String(ym).split('-').map(Number);
+        const [ay, am] = String(anchor).split('-').map(Number);
+        const diff = (y - ay) * 12 + (m - am);
+        return diff >= 0 && (diff % interval === 0);
+      }
+
+      function getNextFixedExpenseDates(exp, startYMD, count = 3) {
+        const res = [];
+        const [sy, sm] = parseYMD(startYMD);
+        const defaultStartYM = `${sy}-${pad2(sm)}`;
+        const dom = clamp(Number(exp.dayOfMonth) || 1, 1, 31);
+        for (let offset = 0; offset < 48 && res.length < count; offset++) {
+          const [y, m] = addMonthsYM(sy, sm, offset);
+          const ym = `${y}-${pad2(m)}`;
+          if (exp.endMonth && ym > exp.endMonth) break;
+          if (!isFixedExpenseDueInMonth(exp, ym, defaultStartYM)) continue;
+          const ymd = formatYMD(y, m, Math.min(dom, daysInMonth(y, m)));
+          if (ymd >= startYMD) res.push(ymd);
+        }
+        return res;
+      }
+
       function runProjection(dataState) {
         const startYMD = dataState.settings.startDate || todayYMD();
         const horizonMonths = clamp(Number(dataState.settings.horizonMonths) || 12, 1, 60);
         const [sy, sm, sd] = parseYMD(startYMD);
+        const startYM = `${sy}-${pad2(sm)}`;
         const [ey, em] = addMonthsYM(sy, sm, horizonMonths);
         const endYMD = formatYMD(ey, em, Math.min(sd, daysInMonth(ey, em)));
 
@@ -1890,17 +1949,18 @@
           }
           dataState.fixedExpenses.forEach(exp => {
             if (!exp.enabled) return;
-            if (exp.startMonth && ym < exp.startMonth) return;
-            if (exp.endMonth && ym > exp.endMonth) return;
+            if (!isFixedExpenseDueInMonth(exp, ym, startYM)) return;
             const ymd = formatYMD(y, m, Math.min(clamp(Number(exp.dayOfMonth) || 1, 1, 31), dim));
             const idx = dayIndexByYMD[ymd];
             const amt = Math.max(0, Number(exp.amount) || 0);
+            const interval = getFixedIntervalMonths(exp);
+            const tagLabel = interval > 1 ? `每${interval}個月固定` : '固定支出';
             if (idx !== undefined && amt > 0) {
               if (exp.paymentMethod === 'cash' || !cardsMap[exp.paymentMethod]) {
                 days[idx].cashOutTotal += amt;
-                days[idx].cashOutItems.push({ label: exp.name, tag: '固定支出', amount: amt });
+                days[idx].cashOutItems.push({ label: exp.name, tag: tagLabel, amount: amt });
               } else {
-                addCardCharge(exp.paymentMethod, ymd, amt, `固定：${exp.name}`);
+                addCardCharge(exp.paymentMethod, ymd, amt, `${tagLabel}：${exp.name}`);
               }
             }
           });
@@ -2437,8 +2497,50 @@
         qMethod.value = pmQuickOpts.some(o => o.id === prevQ) ? prevQ : 'cash';
 
         document.getElementById('toggleDeductTx').checked = state.settings.deductTxFromVariableBudget !== false;
-        const curMonthExp = txs.filter(t => t.type !== 'income' && ymOf(t.date) === currentYM).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const curMonthTxs = txs.filter(t => t.type !== 'income' && ymOf(t.date) === currentYM);
+        const curMonthExp = curMonthTxs.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const todayExp = curMonthTxs.filter(t => t.date === startYMD).reduce((s, t) => s + (Number(t.amount) || 0), 0);
         document.getElementById('ledgerMonthSpent').textContent = fmtHKD(curMonthExp);
+
+        // Daily Available Spending Allowance (本月剩餘日常預算 ÷ 本月尚餘日數含今日)
+        const [sy, sm, sd] = parseYMD(startYMD);
+        const dimCur = daysInMonth(sy, sm);
+        const remDaysCur = Math.max(1, dimCur - sd + 1);
+        const monthlyVarBudget = Math.max(0, Number(state.settings.variableMonthly) || 0);
+        const dailyAvailEl = document.getElementById('ledgerDailyAvail');
+        const dailySubEl = document.getElementById('ledgerDailyAvailSub');
+        const monthSpentSubEl = document.getElementById('ledgerMonthSpentSub');
+
+        if (monthlyVarBudget > 0) {
+          const remMonth = monthlyVarBudget - curMonthExp;
+          const spentBeforeToday = curMonthExp - todayExp;
+          const todayAllowance = (monthlyVarBudget - spentBeforeToday) / remDaysCur;
+          const todayLeft = todayAllowance - todayExp;
+          const avgDailyAvail = remMonth / remDaysCur;
+          if (remMonth >= 0) {
+            dailyAvailEl.textContent = fmtHKD(avgDailyAvail);
+            dailyAvailEl.className = `text-lg font-bold ${avgDailyAvail < (monthlyVarBudget / dimCur) * 0.4 ? 'text-warning' : 'text-success'}`;
+            if (todayExp > 0) {
+              dailySubEl.textContent = todayLeft >= 0
+                ? `今日尚餘 ${fmtHKD(todayLeft)}｜餘 ${remDaysCur} 日`
+                : `今日已用 ${fmtHKD(todayExp)}｜餘 ${remDaysCur} 日`;
+            } else {
+              dailySubEl.textContent = `本月餘 ${fmtHKD(remMonth)} ÷ ${remDaysCur} 日`;
+            }
+          } else {
+            dailyAvailEl.textContent = fmtHKD(0);
+            dailyAvailEl.className = 'text-lg font-bold text-error';
+            dailySubEl.textContent = `⚠️ 本月超支 ${fmtHKD(-remMonth)}`;
+          }
+          monthSpentSubEl.textContent = `預算 ${fmtHKD(monthlyVarBudget)}（${Math.round((curMonthExp / monthlyVarBudget) * 100)}%）`;
+        } else {
+          dailyAvailEl.textContent = '未設預算';
+          dailyAvailEl.className = 'text-lg font-bold text-muted';
+          dailySubEl.innerHTML = `<button type="button" id="goSetDailyBudgetBtn" class="btn-link" style="font-size:11px;">按此設定每月日常預算</button>`;
+          const goBtn = document.getElementById('goSetDailyBudgetBtn');
+          if (goBtn) goBtn.onclick = () => { switchPage('settings'); setTimeout(() => document.getElementById('setVarMonthly')?.focus(), 100); };
+          monthSpentSubEl.textContent = todayExp > 0 ? `今日已用 ${fmtHKD(todayExp)}` : '未設每月預算上限';
+        }
 
         const monthSel = document.getElementById('txFilterMonth');
         const prevM = monthSel.value || 'all';
@@ -2616,12 +2718,22 @@
       }
 
       function renderFixedSection() {
-        const tot = state.fixedExpenses.filter(x => x.enabled).reduce((s, x) => s + (Number(x.amount) || 0), 0);
-        const cashT = state.fixedExpenses.filter(x => x.enabled && x.paymentMethod === 'cash').reduce((s, x) => s + (Number(x.amount) || 0), 0);
-        document.getElementById('fixedSummaryText').textContent = `已啟用合共 ${fmtHKD(tot)}／月（現金 ${fmtHKD(cashT)} ／ 信用卡 ${fmtHKD(tot - cashT)}）`;
+        const startYMD = state.settings.startDate || todayYMD();
+        const monthlyEq = (x) => (Number(x.amount) || 0) / getFixedIntervalMonths(x);
+        const tot = state.fixedExpenses.filter(x => x.enabled).reduce((s, x) => s + monthlyEq(x), 0);
+        const cashT = state.fixedExpenses.filter(x => x.enabled && x.paymentMethod === 'cash').reduce((s, x) => s + monthlyEq(x), 0);
+        document.getElementById('fixedSummaryText').textContent = `已啟用折合每月約 ${fmtHKD(tot)}（現金 ${fmtHKD(cashT)} ／ 信用卡 ${fmtHKD(tot - cashT)}）`;
         const wrap = document.getElementById('fixedListWrap');
-        if (state.fixedExpenses.length === 0) { wrap.innerHTML = `<div class="empty-box">未有每月固定支出項目。</div>`; return; }
-        wrap.innerHTML = state.fixedExpenses.map(exp => `
+        if (state.fixedExpenses.length === 0) { wrap.innerHTML = `<div class="empty-box">未有固定支出項目（可新增租金、水費、電費、保險等）。</div>`; return; }
+        wrap.innerHTML = state.fixedExpenses.map(exp => {
+          const interval = getFixedIntervalMonths(exp);
+          const cycleText = interval > 1 ? `每 ${interval} 個月` : '每月';
+          const nextDates = getNextFixedExpenseDates(exp, startYMD, 1);
+          const nextDueHtml = nextDates.length > 0
+            ? ` ｜ 下次扣數：<button type="button" data-jump-date="${nextDates[0]}" class="btn-link">${nextDates[0]}</button>`
+            : '';
+          const eqHtml = interval > 1 ? `<div class="text-xxs text-muted">折合 ${fmtHKD(monthlyEq(exp))}／月</div>` : '';
+          return `
           <div class="list-row sm-row text-xs ${exp.enabled ? '' : 'opacity-dim'}">
             <div class="flex items-start gap-25 min-w-0">
               <input type="checkbox" data-toggle-fixed="${escapeHtml(exp.id)}" ${exp.enabled ? 'checked' : ''} style="margin-top:2px;" />
@@ -2629,23 +2741,29 @@
                 <div class="flex flex-wrap items-center gap-15">
                   <span class="font-semibold text-sm">${escapeHtml(exp.name)}</span>
                   <span class="pill">${escapeHtml(exp.category || '其他')}</span>
+                  ${interval > 1 ? `<span class="pill pill-outline">${cycleText}</span>` : ''}
                   ${paymentBadgeHtml(exp.paymentMethod)}
                 </div>
-                <div class="text-muted">每月 ${exp.dayOfMonth} 號扣數 ｜ 生效期：${exp.startMonth || '長期'} ~ ${exp.endMonth || '無期限'}</div>
+                <div class="text-muted">${cycleText} ${exp.dayOfMonth} 號扣數 ｜ 生效期：${exp.startMonth || '長期'} ~ ${exp.endMonth || '無期限'}${nextDueHtml}</div>
               </div>
             </div>
             <div class="list-row-right sm-no-bt">
-              <span class="text-base font-bold">${fmtHKD(exp.amount)}</span>
+              <div class="text-right">
+                <span class="text-base font-bold">${fmtHKD(exp.amount)}</span>
+                ${eqHtml}
+              </div>
               <div class="flex items-center gap-15">
                 <button type="button" data-edit-fixed="${escapeHtml(exp.id)}" class="btn-ghost btn-sm">編輯</button>
                 <button type="button" data-del-fixed="${escapeHtml(exp.id)}" class="btn-ghost btn-sm btn-danger">刪除</button>
               </div>
             </div>
           </div>
-        `).join('');
+        `;
+        }).join('');
         wrap.querySelectorAll('[data-toggle-fixed]').forEach(el => { el.onchange = () => { const x = state.fixedExpenses.find(i => i.id === el.dataset.toggleFixed); if (x) { x.enabled = el.checked; recalculateAndRender(); } }; });
         wrap.querySelectorAll('[data-edit-fixed]').forEach(el => { el.onclick = () => openFixedModal(el.dataset.editFixed); });
         wrap.querySelectorAll('[data-del-fixed]').forEach(el => { el.onclick = () => { state.fixedExpenses = state.fixedExpenses.filter(i => i.id !== el.dataset.delFixed); recalculateAndRender(); }; });
+        wrap.querySelectorAll('[data-jump-date]').forEach(el => { el.onclick = () => jumpToDate(el.dataset.jumpDate); });
       }
 
       function renderFutureSection() {
@@ -3046,23 +3164,55 @@
 
       function openFixedModal(editId = null) {
         const existing = editId ? state.fixedExpenses.find(x => x.id === editId) : null;
-        const exp = existing || { name: '', category: '住屋', amount: 1000, dayOfMonth: 1, paymentMethod: 'cash', startMonth: '', endMonth: '', enabled: true };
-        modalTitle.textContent = existing ? '編輯每月固定支出' : '新增每月固定支出';
+        const exp = existing || { name: '', category: '住屋', amount: 1000, dayOfMonth: 1, intervalMonths: 1, paymentMethod: 'cash', startMonth: '', endMonth: '', enabled: true };
+        const initInterval = getFixedIntervalMonths(exp);
+        const presetIntervals = [1, 2, 3, 4, 6, 12];
+        const isCustomInit = !presetIntervals.includes(initInterval);
+        modalTitle.textContent = existing ? '編輯固定支出' : '新增固定支出';
         modalBody.innerHTML = `
           <form id="activeModalForm" class="stack-3">
-            <div><label class="field-label">支出項目名稱</label><input name="name" required value="${escapeHtml(exp.name)}" placeholder="例如：租金、保險、分期供款" class="field-input" /></div>
+            <div><label class="field-label">支出項目名稱</label><input name="name" required value="${escapeHtml(exp.name)}" placeholder="例如：租金、水費、電費、保險、年費" class="field-input" /></div>
             <div class="grid grid-2 gap-3">
-              <div><label class="field-label">金額 (HK$)</label><input name="amount" type="number" min="0" step="any" inputmode="decimal" required value="${exp.amount}" class="field-input font-semibold" /></div>
-              <div><label class="field-label">每月扣數日 (1–31)</label><input name="dayOfMonth" type="number" min="1" max="31" inputmode="numeric" required value="${exp.dayOfMonth}" class="field-input" /></div>
+              <div><label class="field-label">每次扣數金額 (HK$)</label><input name="amount" id="mFixAmount" type="number" min="0" step="any" inputmode="decimal" required value="${exp.amount}" class="field-input font-semibold" /></div>
+              <div><label class="field-label">扣數日 (1–31)</label><input name="dayOfMonth" id="mFixDay" type="number" min="1" max="31" inputmode="numeric" required value="${exp.dayOfMonth}" class="field-input" /></div>
             </div>
             <div class="grid grid-2 gap-3">
-              <div><label class="field-label">分類</label><select name="category" class="field-input">${['住屋', '家用', '保險', '通訊訂閱', '交通', '分期供款', '其他'].map(c => `<option value="${c}" ${exp.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
-              <div><label class="field-label">付款方式</label><select name="paymentMethod" class="field-input">${paymentOptionsHtml(exp.paymentMethod)}</select></div>
+              <div>
+                <label class="field-label">扣數週期</label>
+                <select name="intervalPreset" id="mFixIntervalPreset" class="field-input">
+                  <option value="1" ${initInterval === 1 ? 'selected' : ''}>每月（每 1 個月）</option>
+                  <option value="2" ${initInterval === 2 ? 'selected' : ''}>每 2 個月（例：電費／煤氣）</option>
+                  <option value="3" ${initInterval === 3 ? 'selected' : ''}>每 3 個月（每季）</option>
+                  <option value="4" ${initInterval === 4 ? 'selected' : ''}>每 4 個月（例：水費）</option>
+                  <option value="6" ${initInterval === 6 ? 'selected' : ''}>每 6 個月（半年）</option>
+                  <option value="12" ${initInterval === 12 ? 'selected' : ''}>每 12 個月（每年）</option>
+                  <option value="custom" ${isCustomInit ? 'selected' : ''}>自訂每 X 個月...</option>
+                </select>
+              </div>
+              <div id="mFixCustomIntWrap" class="${isCustomInit ? '' : 'hidden'}">
+                <label class="field-label">自訂每幾個月 (1–24)</label>
+                <input name="intervalCustom" id="mFixIntervalCustom" type="number" min="1" max="24" inputmode="numeric" value="${initInterval}" class="field-input" />
+              </div>
+              <div id="mFixCatSlot">
+                <label class="field-label">分類</label>
+                <select name="category" class="field-input">${['住屋', '水電煤', '家用', '保險', '通訊訂閱', '交通', '分期供款', '其他'].map(c => `<option value="${c}" ${exp.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
+              </div>
+            </div>
+            <div>
+              <label class="field-label">付款方式</label>
+              <select name="paymentMethod" class="field-input">${paymentOptionsHtml(exp.paymentMethod)}</select>
             </div>
             <div class="grid grid-2 gap-3">
-              <div><label class="field-label">開始月份（可留空）</label><input name="startMonth" type="month" value="${escapeHtml(exp.startMonth || '')}" class="field-input" /></div>
-              <div><label class="field-label">結束月份（可留空）</label><input name="endMonth" type="month" value="${escapeHtml(exp.endMonth || '')}" class="field-input" /></div>
+              <div>
+                <label id="mFixStartLabel" class="field-label">${initInterval > 1 ? '首次扣數月份（週期起點）' : '開始月份（可留空）'}</label>
+                <input name="startMonth" id="mFixStartMonth" type="month" value="${escapeHtml(exp.startMonth || '')}" class="field-input" />
+              </div>
+              <div>
+                <label class="field-label">結束月份（可留空）</label>
+                <input name="endMonth" id="mFixEndMonth" type="month" value="${escapeHtml(exp.endMonth || '')}" class="field-input" />
+              </div>
             </div>
+            <div id="mFixPreview" class="pill ${initInterval > 1 ? '' : 'hidden'}" style="display:${initInterval > 1 ? 'block' : 'none'};padding:8px 10px;border-radius:10px;line-height:1.5;"></div>
             <div class="flex justify-end gap-2" style="padding-top:6px;">
               <button type="button" id="mCancelBtn" class="btn-ghost">取消</button>
               <button type="submit" class="btn-primary">儲存</button>
@@ -3070,18 +3220,70 @@
           </form>
         `;
         const form = document.getElementById('activeModalForm');
+        const presetSel = document.getElementById('mFixIntervalPreset');
+        const customWrap = document.getElementById('mFixCustomIntWrap');
+        const customInp = document.getElementById('mFixIntervalCustom');
+        const amtInp = document.getElementById('mFixAmount');
+        const dayInp = document.getElementById('mFixDay');
+        const startInp = document.getElementById('mFixStartMonth');
+        const endInp = document.getElementById('mFixEndMonth');
+        const startLbl = document.getElementById('mFixStartLabel');
+        const previewEl = document.getElementById('mFixPreview');
+
+        const getChosenInterval = () => {
+          if (presetSel.value === 'custom') return clamp(Math.round(Number(customInp.value) || 1), 1, 24);
+          return clamp(Math.round(Number(presetSel.value) || 1), 1, 24);
+        };
+        const updateFixedPreview = () => {
+          const isCustom = presetSel.value === 'custom';
+          customWrap.classList.toggle('hidden', !isCustom);
+          const interval = getChosenInterval();
+          startLbl.textContent = interval > 1 ? '首次扣數月份（週期起點）' : '開始月份（可留空）';
+          if (interval > 1 && !startInp.value) {
+            startInp.value = ymOf(state.settings.startDate || todayYMD());
+          }
+          if (interval > 1) {
+            const tempExp = {
+              amount: Math.max(0, Number(amtInp.value) || 0),
+              dayOfMonth: clamp(Number(dayInp.value) || 1, 1, 31),
+              intervalMonths: interval,
+              startMonth: startInp.value || '',
+              endMonth: endInp.value || '',
+            };
+            const upcoming = getNextFixedExpenseDates(tempExp, state.settings.startDate || todayYMD(), 3);
+            const monthlyAvg = tempExp.amount / interval;
+            previewEl.style.display = 'block';
+            previewEl.classList.remove('hidden');
+            previewEl.textContent = upcoming.length > 0
+              ? `預計扣數日：${upcoming.join('、')}（折合約 ${fmtHKD(monthlyAvg)}／月）`
+              : `每 ${interval} 個月扣數一次（折合約 ${fmtHKD(monthlyAvg)}／月）`;
+          } else {
+            previewEl.style.display = 'none';
+            previewEl.classList.add('hidden');
+          }
+        };
+        presetSel.addEventListener('change', updateFixedPreview);
+        [customInp, amtInp, dayInp, startInp, endInp].forEach(el => {
+          el.addEventListener('input', updateFixedPreview);
+          el.addEventListener('change', updateFixedPreview);
+        });
+        updateFixedPreview();
+
         document.getElementById('mCancelBtn').onclick = closeModal;
         form.onsubmit = (e) => {
           e.preventDefault();
           const fd = new FormData(form);
+          const intervalMonths = getChosenInterval();
+          const rawStart = String(fd.get('startMonth') || '');
           const payload = {
             id: existing ? existing.id : uid('fix'),
             name: String(fd.get('name')).trim() || '固定支出',
             category: String(fd.get('category')) || '其他',
             amount: Math.max(0, Number(fd.get('amount')) || 0),
             dayOfMonth: clamp(Number(fd.get('dayOfMonth')) || 1, 1, 31),
+            intervalMonths,
             paymentMethod: String(fd.get('paymentMethod')) || 'cash',
-            startMonth: String(fd.get('startMonth') || ''),
+            startMonth: rawStart || (intervalMonths > 1 ? ymOf(state.settings.startDate || todayYMD()) : ''),
             endMonth: String(fd.get('endMonth') || ''),
             enabled: existing ? existing.enabled : true,
           };
@@ -3669,27 +3871,44 @@
         lastTouchEnd = now;
       }, { passive: false });
 
-      // Online / Visibility Auto-Sync Hooks
+      // Online / Visibility Auto-Sync & Auto-Update Hooks
+      let lastAutoUpdateCheckAt = 0;
+      let dismissedUpdateVersion = '';
+      function triggerAutoUpdateCheck(force = false) {
+        if (!navigator.onLine) return;
+        const now = Date.now();
+        if (!force && now - lastAutoUpdateCheckAt < 20000) return;
+        lastAutoUpdateCheckAt = now;
+        checkForAppUpdate(true);
+      }
+
       window.addEventListener('online', () => {
         updateSyncUI();
         if (isCloudConfigured() && cloudCfg.autoSync) {
           if (cloudCfg.pendingSync) pushToCloud(true);
           else pullFromCloud(true, true);
         }
+        triggerAutoUpdateCheck(true);
       });
       window.addEventListener('offline', updateSyncUI);
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && navigator.onLine && isCloudConfigured() && cloudCfg.autoSync) {
-          if (cloudCfg.pendingSync) pushToCloud(true);
-          else pullFromCloud(true, true);
+        if (document.visibilityState === 'visible' && navigator.onLine) {
+          if (isCloudConfigured() && cloudCfg.autoSync) {
+            if (cloudCfg.pendingSync) pushToCloud(true);
+            else pullFromCloud(true, true);
+          }
+          triggerAutoUpdateCheck(false);
         }
+      });
+      window.addEventListener('pageshow', (e) => {
+        if (e.persisted) triggerAutoUpdateCheck(false);
       });
 
       // ============================================================
       // 11. VERSIONING, SERVICE WORKER & UPDATE CHECKER
       // ============================================================
-      const APP_VERSION = '1.0.5';
-      const APP_BUILD_DATE = '2026-12-27';
+      const APP_VERSION = '1.0.6';
+      const APP_BUILD_DATE = '2026-12-28';
       document.getElementById('appVersionPill').textContent = `v${APP_VERSION}`;
       document.getElementById('updateStatusMsg').textContent = `目前版本：v${APP_VERSION}（${APP_BUILD_DATE}）`;
 
@@ -3708,6 +3927,11 @@
         const statusEl = document.getElementById('updateStatusMsg');
         const applyBtn = document.getElementById('applyUpdateBtn');
         const checkBtn = document.getElementById('checkUpdateBtn');
+        const bannerEl = document.getElementById('appUpdateBanner');
+        const bannerTitle = document.getElementById('updateBannerTitle');
+        const bannerNotes = document.getElementById('updateBannerNotes');
+        const bannerApplyBtn = document.getElementById('bannerApplyUpdateBtn');
+
         if (!navigator.onLine) {
           if (!silent) {
             statusEl.textContent = '目前離線，請連線後再檢查更新。';
@@ -3733,9 +3957,17 @@
             statusEl.innerHTML = `<strong class="text-success">✨ 發現新版本 v${escapeHtml(remoteVer)}</strong>${info.updatedAt ? `（${escapeHtml(info.updatedAt)}）` : ''}${info.notes ? `<br/>更新內容：${escapeHtml(info.notes)}` : ''}`;
             applyBtn.textContent = `立即更新至 v${remoteVer}`;
             applyBtn.classList.remove('hidden');
+            bannerTitle.textContent = `✨ 發現新版本 v${remoteVer}`;
+            bannerNotes.textContent = info.notes ? info.notes : '按「立即更新」載入最新功能（不會刪除你的帳目或設定）';
+            bannerApplyBtn.textContent = `立即更新 v${remoteVer}`;
+            if (!silent || dismissedUpdateVersion !== remoteVer) {
+              bannerEl.classList.remove('hidden');
+              bannerEl.dataset.remoteVer = remoteVer;
+            }
             if (!silent) showToast(`發現新版本 v${remoteVer}！`);
           } else {
             applyBtn.classList.add('hidden');
+            bannerEl.classList.add('hidden');
             statusEl.textContent = `✅ 已是最新版本 v${APP_VERSION}（剛才檢查：${fmtHM()}）`;
             if (!silent) showToast(`已是最新版本 v${APP_VERSION}`);
           }
@@ -3772,6 +4004,12 @@
 
       document.getElementById('checkUpdateBtn').addEventListener('click', () => checkForAppUpdate(false));
       document.getElementById('applyUpdateBtn').addEventListener('click', applyAppUpdate);
+      document.getElementById('bannerApplyUpdateBtn').addEventListener('click', applyAppUpdate);
+      document.getElementById('bannerDismissUpdateBtn').addEventListener('click', () => {
+        const bannerEl = document.getElementById('appUpdateBanner');
+        dismissedUpdateVersion = bannerEl.dataset.remoteVer || '';
+        bannerEl.classList.add('hidden');
+      });
       document.getElementById('forceReloadBtn').addEventListener('click', () => {
         if (!navigator.onLine) { showToast('目前無網絡連線'); return; }
         applyAppUpdate();
@@ -3795,13 +4033,13 @@
       recalculateAndRender(false, true);
       switchPage('ledger');
 
-      // On cold launch with internet, sync pending or pull newer cloud changes, and quietly check for updates
+      // On every launch with internet, sync pending or pull newer cloud changes, and automatically check for updates
       if (navigator.onLine) {
         if (isCloudConfigured() && cloudCfg.autoSync) {
           if (cloudCfg.pendingSync) pushToCloud(true);
           else pullFromCloud(true, true);
         }
-        setTimeout(() => checkForAppUpdate(true), 2500);
+        setTimeout(() => triggerAutoUpdateCheck(true), 400);
       }
     })();
   </script>
