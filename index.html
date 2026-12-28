@@ -1241,10 +1241,10 @@
             <h2 class="text-sm font-semibold">📱 版本資訊與檢查更新</h2>
             <p class="text-xs text-muted" style="margin-top:2px;">每次打開 App 會自動檢查更新；更新只會重載介面，不會刪除帳目或 Google Sheet 設定</p>
           </div>
-          <span id="appVersionPill" class="pill font-semibold">v1.0.7</span>
+          <span id="appVersionPill" class="pill font-semibold">v1.0.8</span>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div id="updateStatusMsg" class="text-muted">目前版本：v1.0.7（2026-12-28）</div>
+          <div id="updateStatusMsg" class="text-muted">目前版本：v1.0.8（2026-12-28）</div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button id="checkUpdateBtn" type="button" class="btn-primary">檢查更新</button>
@@ -1748,11 +1748,12 @@
               defaultDays: Math.max(0, Number(inc.defaultDays) || 0),
               payDay: clamp(Number(inc.payDay) || 7, 1, 31),
               payTiming: inc.payTiming === 'same_month' ? 'same_month' : 'next_month',
+              deductMpf: !!inc.deductMpf,
               monthlyRecords: (inc.monthlyRecords && typeof inc.monthlyRecords === 'object') ? inc.monthlyRecords : {},
               enabled: inc.enabled !== false,
             });
           }
-          return inc;
+          return inc ? Object.assign({}, inc, { deductMpf: !!inc.deductMpf }) : inc;
         });
         st.fixedExpenses = st.fixedExpenses.map(exp => Object.assign({}, exp, {
           intervalMonths: clamp(Math.round(Number(exp && exp.intervalMonths) || 1), 1, 24),
@@ -1794,6 +1795,25 @@
       // ============================================================
       // 5. DAILY CASH FLOW PROJECTION ENGINE
       // ============================================================
+      const MPF_MIN_INCOME = 7100;
+      const MPF_MAX_INCOME = 30000;
+      const MPF_RATE = 0.05;
+      const MPF_MAX_CONTRIB = 1500;
+
+      function calcEmployeeMPF(grossAmount) {
+        const g = Math.max(0, Number(grossAmount) || 0);
+        if (g < MPF_MIN_INCOME) return 0;
+        if (g >= MPF_MAX_INCOME) return MPF_MAX_CONTRIB;
+        return round2(g * MPF_RATE);
+      }
+
+      function getNetIncomeBreakdown(grossAmount, deductMpf) {
+        const gross = round2(Math.max(0, Number(grossAmount) || 0));
+        const mpf = deductMpf ? calcEmployeeMPF(gross) : 0;
+        const net = round2(Math.max(0, gross - mpf));
+        return { gross, mpf, net };
+      }
+
       function getPartTimePayDate(workYM, inc) {
         const [wy, wm] = String(workYM).split('-').map(Number);
         const payDay = clamp(Number(inc.payDay) || 7, 1, 31);
@@ -1810,20 +1830,26 @@
         const defDays = Math.max(0, Number(inc.defaultDays) || 0);
         const days = (rec && rec.days !== undefined && rec.days !== '' && rec.days !== null) ? Math.max(0, Number(rec.days) || 0) : defDays;
         const dailyRate = (rec && rec.dailyRate !== undefined && rec.dailyRate !== '' && rec.dailyRate !== null) ? Math.max(0, Number(rec.dailyRate) || 0) : defRate;
-        const estimated = round2(days * dailyRate);
+        const grossEstimated = round2(days * dailyRate);
+        const mpfCalc = getNetIncomeBreakdown(grossEstimated, !!inc.deductMpf);
+        const mpfAmount = mpfCalc.mpf;
+        const estimated = mpfCalc.net;
         const isActual = !!(rec && rec.isActual && rec.actualAmount !== null && rec.actualAmount !== '' && rec.actualAmount !== undefined);
         const actualAmount = isActual ? Math.max(0, Number(rec.actualAmount) || 0) : null;
         const effectiveAmount = isActual ? actualAmount : estimated;
         const isCustomized = !!(rec && (isActual || (rec.days !== undefined && rec.days !== '') || (rec.dailyRate !== undefined && rec.dailyRate !== '')));
         const payDate = getPartTimePayDate(workYM, inc);
-        return { workYM, days, dailyRate, estimated, isActual, actualAmount, effectiveAmount, isCustomized, payDate, note: (rec && rec.note) || '' };
+        return { workYM, days, dailyRate, grossEstimated, mpfAmount, estimated, isActual, actualAmount, effectiveAmount, isCustomized, payDate, note: (rec && rec.note) || '' };
       }
 
       function getBaseMonthlyIncomeTotal(incomesList) {
         return (incomesList || []).reduce((acc, inc) => {
           if (!inc.enabled) return acc;
-          if (inc.type === 'monthly') return acc + (Number(inc.amount) || 0);
-          if (inc.type === 'part_time') return acc + round2((Number(inc.dailyRate) || 0) * (Number(inc.defaultDays) || 0));
+          if (inc.type === 'monthly') return acc + getNetIncomeBreakdown(inc.amount, !!inc.deductMpf).net;
+          if (inc.type === 'part_time') {
+            const gross = round2((Number(inc.dailyRate) || 0) * (Number(inc.defaultDays) || 0));
+            return acc + getNetIncomeBreakdown(gross, !!inc.deductMpf).net;
+          }
           return acc;
         }, 0);
       }
@@ -1934,9 +1960,11 @@
               if (inc.startMonth && ym < inc.startMonth) return;
               if (inc.endMonth && ym > inc.endMonth) return;
               const idx = dayIndexByYMD[formatYMD(y, m, Math.min(clamp(Number(inc.payDay) || 28, 1, 31), dim))];
-              if (idx !== undefined && Number(inc.amount) > 0) {
-                days[idx].incomeTotal += Number(inc.amount);
-                days[idx].incomeItems.push({ label: inc.name, amount: Number(inc.amount) });
+              const brk = getNetIncomeBreakdown(inc.amount, !!inc.deductMpf);
+              if (idx !== undefined && brk.net > 0) {
+                const label = brk.mpf > 0 ? `${inc.name}（已扣 MPF ${fmtHKD(brk.mpf)}）` : inc.name;
+                days[idx].incomeTotal += brk.net;
+                days[idx].incomeItems.push({ label, amount: brk.net });
               }
             } else if (inc.type === 'part_time') {
               const payYMD = formatYMD(y, m, Math.min(clamp(Number(inc.payDay) || 7, 1, 31), dim));
@@ -1951,9 +1979,14 @@
               if (inc.endMonth && workYM > inc.endMonth) return;
               const info = getPartTimeMonthInfo(inc, workYM);
               if (info.effectiveAmount > 0) {
-                const label = info.isActual
-                  ? `${inc.name}（${workYM} 實收）`
-                  : `${inc.name}（${workYM} 預計 ${info.days}日×${fmtHKD(info.dailyRate)}）`;
+                let label;
+                if (info.isActual) {
+                  label = `${inc.name}（${workYM} 實收）`;
+                } else if (info.mpfAmount > 0) {
+                  label = `${inc.name}（${workYM} 預計 ${info.days}日，已扣 MPF ${fmtHKD(info.mpfAmount)}）`;
+                } else {
+                  label = `${inc.name}（${workYM} 預計 ${info.days}日×${fmtHKD(info.dailyRate)}）`;
+                }
                 days[idx].incomeTotal += info.effectiveAmount;
                 days[idx].incomeItems.push({ label, amount: info.effectiveAmount });
               }
@@ -1988,10 +2021,11 @@
         dataState.incomes.forEach(inc => {
           if (!inc.enabled || inc.type !== 'one_off') return;
           const idx = dayIndexByYMD[inc.date];
-          const amt = Number(inc.amount) || 0;
-          if (idx !== undefined && amt !== 0) {
-            days[idx].incomeTotal += amt;
-            days[idx].incomeItems.push({ label: inc.name, amount: amt });
+          const brk = getNetIncomeBreakdown(inc.amount, !!inc.deductMpf);
+          if (idx !== undefined && brk.net !== 0) {
+            const label = brk.mpf > 0 ? `${inc.name}（已扣 MPF ${fmtHKD(brk.mpf)}）` : inc.name;
+            days[idx].incomeTotal += brk.net;
+            days[idx].incomeItems.push({ label, amount: brk.net });
           }
         });
 
@@ -2837,12 +2871,13 @@
 
       function renderIncomeSection() {
         const mTot = getBaseMonthlyIncomeTotal(state.incomes);
-        const oTot = state.incomes.filter(x => x.enabled && x.type === 'one_off').reduce((s, x) => s + (Number(x.amount) || 0), 0);
-        document.getElementById('incomeSummaryText').textContent = `每月預計收入 ${fmtHKD(mTot)} ｜ 一次性額外收入 ${fmtHKD(oTot)}`;
+        const oTot = state.incomes.filter(x => x.enabled && x.type === 'one_off').reduce((s, x) => s + getNetIncomeBreakdown(x.amount, !!x.deductMpf).net, 0);
+        document.getElementById('incomeSummaryText').textContent = `每月預計實收 ${fmtHKD(mTot)} ｜ 一次性額外收入 ${fmtHKD(oTot)}`;
         const wrap = document.getElementById('incomeListWrap');
         if (state.incomes.length === 0) { wrap.innerHTML = `<div class="empty-box">未設定收入項目。</div>`; return; }
         const startYMD = state.settings.startDate || todayYMD();
         wrap.innerHTML = state.incomes.map(inc => {
+          const mpfBadge = inc.deductMpf ? `<span class="pill pill-outline">自動扣 MPF</span>` : '';
           if (inc.type === 'part_time') {
             const nextWorkYM = getNextPendingWorkYM(inc, startYMD);
             const nextInfo = getPartTimeMonthInfo(inc, nextWorkYM);
@@ -2850,6 +2885,9 @@
             const statusTag = nextInfo.isActual
               ? `<span class="pill text-success">🟢 ${nextWorkYM} 已實收</span>`
               : `<span class="pill">🟡 ${nextWorkYM} 預計 ${nextInfo.days}日</span>`;
+            const mpfNote = (!nextInfo.isActual && inc.deductMpf)
+              ? (nextInfo.mpfAmount > 0 ? `，已扣 MPF ${fmtHKD(nextInfo.mpfAmount)}` : '，未達 $7,100 免扣 MPF')
+              : '';
             return `
               <div class="list-row sm-row text-xs ${inc.enabled ? '' : 'opacity-dim'}">
                 <div class="flex items-start gap-25 min-w-0">
@@ -2858,14 +2896,18 @@
                     <div class="flex flex-wrap items-center gap-15">
                       <span class="font-semibold text-sm">${escapeHtml(inc.name)}</span>
                       <span class="pill pill-outline">兼職／浮動</span>
+                      ${mpfBadge}
                       ${statusTag}
                     </div>
                     <div class="text-muted">預設 ${fmtHKD(inc.dailyRate || 0)}／日 × ${inc.defaultDays || 0} 日 ｜ ${timingLbl} ${inc.payDay || 7} 號出糧</div>
-                    <div class="text-muted">下期出糧：<button type="button" data-jump-date="${nextInfo.payDate}" class="btn-link">${nextInfo.payDate}</button>（${nextWorkYM} 工作，${nextInfo.isActual ? '實收' : '預計'} ${fmtHKD(nextInfo.effectiveAmount)}）</div>
+                    <div class="text-muted">下期出糧：<button type="button" data-jump-date="${nextInfo.payDate}" class="btn-link">${nextInfo.payDate}</button>（${nextWorkYM} 工作，${nextInfo.isActual ? '實收' : '預計實收'} ${fmtHKD(nextInfo.effectiveAmount)}${mpfNote}）</div>
                   </div>
                 </div>
                 <div class="list-row-right sm-no-bt">
-                  <span class="text-base font-bold text-success">+${fmtHKD(nextInfo.effectiveAmount)}</span>
+                  <div class="text-right">
+                    <span class="text-base font-bold text-success">+${fmtHKD(nextInfo.effectiveAmount)}</span>
+                    ${!nextInfo.isActual && nextInfo.mpfAmount > 0 ? `<div class="text-xxs text-muted">毛額 ${fmtHKD(nextInfo.grossEstimated)} − MPF ${fmtHKD(nextInfo.mpfAmount)}</div>` : ''}
+                  </div>
                   <div class="flex flex-wrap items-center gap-15">
                     <button type="button" data-pt-months="${escapeHtml(inc.id)}" class="btn-primary btn-sm">每月日數／實收</button>
                     <button type="button" data-edit-inc="${escapeHtml(inc.id)}" class="btn-ghost btn-sm">編輯</button>
@@ -2875,6 +2917,10 @@
               </div>
             `;
           }
+          const brk = getNetIncomeBreakdown(inc.amount, !!inc.deductMpf);
+          const mpfDetail = inc.deductMpf
+            ? (brk.mpf > 0 ? ` ｜ 毛額 ${fmtHKD(brk.gross)} − MPF ${fmtHKD(brk.mpf)}` : ' ｜ 未達 $7,100 免扣 MPF')
+            : '';
           return `
             <div class="list-row sm-row text-xs ${inc.enabled ? '' : 'opacity-dim'}">
               <div class="flex items-start gap-25 min-w-0">
@@ -2883,12 +2929,16 @@
                   <div class="flex flex-wrap items-center gap-15">
                     <span class="font-semibold text-sm">${escapeHtml(inc.name)}</span>
                     <span class="pill">${inc.type === 'monthly' ? '每月固定' : '一次性'}</span>
+                    ${mpfBadge}
                   </div>
-                  <div class="text-muted">${inc.type === 'monthly' ? `每月 ${inc.payDay} 號出糧入帳` : `入帳日期：${inc.date}`}</div>
+                  <div class="text-muted">${inc.type === 'monthly' ? `每月 ${inc.payDay} 號出糧入帳` : `入帳日期：${inc.date}`}${mpfDetail}</div>
                 </div>
               </div>
               <div class="list-row-right sm-no-bt">
-                <span class="text-base font-bold text-success">+${fmtHKD(inc.amount)}</span>
+                <div class="text-right">
+                  <span class="text-base font-bold text-success">+${fmtHKD(brk.net)}</span>
+                  ${brk.mpf > 0 ? `<div class="text-xxs text-muted">已扣 MPF ${fmtHKD(brk.mpf)}</div>` : ''}
+                </div>
                 <div class="flex items-center gap-15">
                   <button type="button" data-edit-inc="${escapeHtml(inc.id)}" class="btn-ghost btn-sm">編輯</button>
                   <button type="button" data-del-inc="${escapeHtml(inc.id)}" class="btn-ghost btn-sm btn-danger">刪除</button>
@@ -3361,6 +3411,7 @@
           defaultDays: 15,
           payTiming: 'next_month',
           payDay: 7,
+          deductMpf: true,
           date: addDaysYMD(state.settings.startDate, 30),
           monthlyRecords: {},
           enabled: true,
@@ -3373,6 +3424,7 @@
         const initPayTiming = inc.payTiming === 'same_month' ? 'same_month' : 'next_month';
         const initDailyRate = inc.dailyRate !== undefined && inc.dailyRate !== null ? inc.dailyRate : 650;
         const initDefaultDays = inc.defaultDays !== undefined && inc.defaultDays !== null ? inc.defaultDays : 15;
+        const initDeductMpf = existing ? !!existing.deductMpf : (inc.type !== 'one_off');
 
         modalTitle.textContent = existing ? '編輯收入項目' : '新增收入項目';
         modalBody.innerHTML = `
@@ -3387,7 +3439,7 @@
               </select>
             </div>
             <div id="mFixedAmtWrap" class="${isPtInit ? 'hidden' : ''}">
-              <label class="field-label">金額 (HK$)</label>
+              <label class="field-label">稅前／扣 MPF 前金額 (HK$)</label>
               <input name="amount" id="mIncAmount" type="number" min="0" step="any" inputmode="decimal" ${isPtInit ? '' : 'required'} value="${inc.amount || 0}" class="field-input font-semibold" />
             </div>
             <div id="mPayDayWrap" class="${isMInit ? '' : 'hidden'}">
@@ -3422,9 +3474,16 @@
                   <input name="ptPayDay" id="mPtPayDay" type="number" min="1" max="31" inputmode="numeric" value="${initPtPayDay}" class="field-input" />
                 </div>
               </div>
-              <div id="mPtPreview" class="preview-box"></div>
-              <div class="text-xxs text-muted">💡 儲存後，可隨時按「每月日數／實收」逐月修改返工日數，出糧後直接改寫真實金額。</div>
             </div>
+            <label class="flex items-start gap-2 text-xs" style="cursor:pointer;padding:8px 10px;border:1px solid var(--border);border-radius:10px;">
+              <input type="checkbox" name="deductMpf" id="mIncDeductMpf" ${initDeductMpf ? 'checked' : ''} style="margin-top:2px;" />
+              <span>
+                <strong>自動扣除僱員 MPF（強積金）</strong><br/>
+                <span class="text-xxs text-muted">香港現行規則：月入未滿 HK$7,100 免扣；HK$7,100–$30,000 扣 5%；上限 HK$1,500／月</span>
+              </span>
+            </label>
+            <div id="mIncPreview" class="preview-box"></div>
+            <div id="mPtTip" class="text-xxs text-muted ${isPtInit ? '' : 'hidden'}">💡 儲存後，可隨時按「每月日數／實收」逐月修改返工日數，出糧後直接改寫銀行實收金額（實收唔會重複扣 MPF）。</div>
             <div class="flex justify-end gap-2" style="padding-top:6px;">
               <button type="button" id="mCancelBtn" class="btn-ghost">取消</button>
               <button type="submit" class="btn-primary">儲存</button>
@@ -3438,17 +3497,42 @@
         const daysInput = document.getElementById('mPtDefaultDays');
         const timingSel = document.getElementById('mPtPayTiming');
         const ptPayDayInput = document.getElementById('mPtPayDay');
-        const previewEl = document.getElementById('mPtPreview');
+        const mpfChk = document.getElementById('mIncDeductMpf');
+        const previewEl = document.getElementById('mIncPreview');
+        const ptTipEl = document.getElementById('mPtTip');
+        let userTouchedMpf = !!existing;
 
-        const updatePtPreview = () => {
-          const r = Math.max(0, Number(rateInput.value) || 0);
-          const d = Math.max(0, Number(daysInput.value) || 0);
-          const est = round2(r * d);
-          const pDay = clamp(Number(ptPayDayInput.value) || 7, 1, 31);
-          const timing = timingSel.value === 'same_month' ? 'same_month' : 'next_month';
-          const sampleYM = ymOf(state.settings.startDate || todayYMD());
-          const samplePay = getPartTimePayDate(sampleYM, { payDay: pDay, payTiming: timing });
-          previewEl.innerHTML = `<div>預設每月預計：<strong>${fmtHKD(est)}</strong>（${d} 日 × ${fmtHKD(r)}）</div><div>例：${sampleYM} 工作將於 <strong>${samplePay}</strong> 出糧</div>`;
+        const updateIncPreview = () => {
+          const t = typeSel.value;
+          const isPt = t === 'part_time';
+          const useMpf = mpfChk.checked;
+          if (isPt) {
+            const r = Math.max(0, Number(rateInput.value) || 0);
+            const d = Math.max(0, Number(daysInput.value) || 0);
+            const brk = getNetIncomeBreakdown(round2(r * d), useMpf);
+            const pDay = clamp(Number(ptPayDayInput.value) || 7, 1, 31);
+            const timing = timingSel.value === 'same_month' ? 'same_month' : 'next_month';
+            const sampleYM = ymOf(state.settings.startDate || todayYMD());
+            const samplePay = getPartTimePayDate(sampleYM, { payDay: pDay, payTiming: timing });
+            const mpfLine = useMpf
+              ? (brk.mpf > 0
+                ? `<div>扣 MPF (5%)：<strong>-${fmtHKD(brk.mpf)}</strong> → 預計實收：<strong>${fmtHKD(brk.net)}</strong></div>`
+                : `<div>未達 HK$7,100 免扣 MPF → 預計實收：<strong>${fmtHKD(brk.net)}</strong></div>`)
+              : '';
+            previewEl.classList.remove('hidden');
+            previewEl.innerHTML = `<div>預設每月預計：<strong>${fmtHKD(brk.gross)}</strong>（${d} 日 × ${fmtHKD(r)}）</div>${mpfLine}<div>例：${sampleYM} 工作將於 <strong>${samplePay}</strong> 出糧</div>`;
+          } else {
+            const gross = Math.max(0, Number(amtInput.value) || 0);
+            const brk = getNetIncomeBreakdown(gross, useMpf);
+            if (useMpf) {
+              previewEl.classList.remove('hidden');
+              previewEl.innerHTML = brk.mpf > 0
+                ? `<div>毛額 ${fmtHKD(brk.gross)} − 僱員 MPF <strong>${fmtHKD(brk.mpf)}</strong></div><div>實際落袋收入：<strong>${fmtHKD(brk.net)}</strong></div>`
+                : `<div>毛額 ${fmtHKD(brk.gross)}（未達 HK$7,100 免扣 MPF）</div><div>實際落袋收入：<strong>${fmtHKD(brk.net)}</strong></div>`;
+            } else {
+              previewEl.classList.add('hidden');
+            }
+          }
         };
         const syncTypeVisibility = () => {
           const t = typeSel.value;
@@ -3459,14 +3543,19 @@
           document.getElementById('mPayDayWrap').classList.toggle('hidden', !isM);
           document.getElementById('mIncDateWrap').classList.toggle('hidden', !isO);
           document.getElementById('mPartTimeWrap').classList.toggle('hidden', !isPt);
+          ptTipEl.classList.toggle('hidden', !isPt);
           amtInput.required = !isPt;
           rateInput.required = isPt;
           daysInput.required = isPt;
-          if (isPt) updatePtPreview();
+          if (!userTouchedMpf) {
+            mpfChk.checked = !isO;
+          }
+          updateIncPreview();
         };
         typeSel.onchange = syncTypeVisibility;
-        [rateInput, daysInput, timingSel, ptPayDayInput].forEach(el => el.addEventListener('input', updatePtPreview));
-        timingSel.addEventListener('change', updatePtPreview);
+        mpfChk.addEventListener('change', () => { userTouchedMpf = true; updateIncPreview(); });
+        [amtInput, rateInput, daysInput, timingSel, ptPayDayInput].forEach(el => el.addEventListener('input', updateIncPreview));
+        timingSel.addEventListener('change', updateIncPreview);
         syncTypeVisibility();
 
         document.getElementById('mCancelBtn').onclick = closeModal;
@@ -3474,6 +3563,7 @@
           e.preventDefault();
           const fd = new FormData(form);
           const t = String(fd.get('type') || 'monthly');
+          const deductMpf = mpfChk.checked;
           let payload;
           if (t === 'part_time') {
             const dailyRate = Math.max(0, Number(fd.get('dailyRate')) || 0);
@@ -3487,6 +3577,7 @@
               amount: round2(dailyRate * defaultDays),
               payTiming: fd.get('payTiming') === 'same_month' ? 'same_month' : 'next_month',
               payDay: clamp(Number(fd.get('ptPayDay')) || 7, 1, 31),
+              deductMpf,
               date: '',
               monthlyRecords: (existing && existing.monthlyRecords && typeof existing.monthlyRecords === 'object') ? clone(existing.monthlyRecords) : {},
               startMonth: (existing && existing.startMonth) || '',
@@ -3500,6 +3591,7 @@
               type: t === 'one_off' ? 'one_off' : 'monthly',
               amount: Math.max(0, Number(fd.get('amount')) || 0),
               payDay: clamp(Number(fd.get('payDay')) || 28, 1, 31),
+              deductMpf,
               date: String(fd.get('date')) || state.settings.startDate,
               startMonth: (existing && existing.startMonth) || '',
               endMonth: (existing && existing.endMonth) || '',
@@ -3533,13 +3625,20 @@
         const timingLbl = inc.payTiming === 'same_month' ? '當月' : '下月';
         const defRate = Math.max(0, Number(inc.dailyRate) || 0);
         const defDays = Math.max(0, Number(inc.defaultDays) || 0);
+        const useMpf = !!inc.deductMpf;
+
+        const formatPtEstHint = (gross, mpf, net) => {
+          if (!useMpf) return `預計：${fmtHKD(net)}`;
+          if (mpf > 0) return `毛額 ${fmtHKD(gross)} − MPF ${fmtHKD(mpf)} → 預計實收 ${fmtHKD(net)}`;
+          return `預計 ${fmtHKD(net)}（未達 $7,100 免扣 MPF）`;
+        };
 
         modalTitle.textContent = `${inc.name}｜每月日數／實收`;
         modalBody.innerHTML = `
           <form id="activeModalForm" class="stack-3">
             <div class="flex flex-wrap items-center justify-between gap-2" style="background:var(--secondary);padding:8px 10px;border-radius:10px;">
               <div class="text-xxs text-muted">
-                預設：<strong style="color:var(--foreground);">${fmtHKD(defRate)}／日 × ${defDays} 日</strong> ｜ ${timingLbl} ${inc.payDay || 7} 號出糧
+                預設：<strong style="color:var(--foreground);">${fmtHKD(defRate)}／日 × ${defDays} 日</strong> ｜ ${timingLbl} ${inc.payDay || 7} 號出糧${useMpf ? ' ｜ 自動扣 MPF' : ''}
               </div>
               <button type="button" id="ptToggleEarlierBtn" class="btn-ghost btn-sm">${includeEarlier ? '隱藏過去月份' : '顯示過去 2 個月'}</button>
             </div>
@@ -3548,7 +3647,7 @@
                 const info = getPartTimeMonthInfo(inc, ym);
                 const pillHtml = info.isActual
                   ? `<span class="pill text-success" data-pt-pill="${ym}">🟢 實收 ${fmtHKD(info.effectiveAmount)}</span>`
-                  : `<span class="pill" data-pt-pill="${ym}">🟡 預計 ${fmtHKD(info.effectiveAmount)}</span>`;
+                  : `<span class="pill" data-pt-pill="${ym}">🟡 預計${useMpf ? '實收' : ''} ${fmtHKD(info.effectiveAmount)}</span>`;
                 return `
                   <div class="list-row stack-2" data-pt-row="${ym}" style="padding:10px;">
                     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -3569,15 +3668,13 @@
                       </div>
                     </div>
                     <div class="stack-2" style="padding-top:4px;border-top:1px dashed var(--border);">
-                      <div class="flex flex-wrap items-center justify-between gap-2">
-                        <label class="flex items-center gap-2 text-xs font-semibold" style="cursor:pointer;">
-                          <input type="checkbox" data-pt-isactual="${ym}" ${info.isActual ? 'checked' : ''} />
-                          <span>已出糧，改用真實金額</span>
-                        </label>
-                        <span class="text-xxs text-muted" data-pt-est="${ym}">預計：${fmtHKD(info.estimated)}</span>
-                      </div>
+                      <div class="text-xxs text-muted" data-pt-est="${ym}">${formatPtEstHint(info.grossEstimated, info.mpfAmount, info.estimated)}</div>
+                      <label class="flex items-center gap-2 text-xs font-semibold" style="cursor:pointer;">
+                        <input type="checkbox" data-pt-isactual="${ym}" ${info.isActual ? 'checked' : ''} />
+                        <span>已出糧，改用真實銀行實收金額</span>
+                      </label>
                       <div data-pt-actual-wrap="${ym}" class="${info.isActual ? '' : 'hidden'}">
-                        <label class="field-label">真實出糧金額 (HK$)</label>
+                        <label class="field-label">真實出糧金額（已扣 MPF 銀行實收 HK$）</label>
                         <input type="number" min="0" step="any" inputmode="decimal" data-pt-actual="${ym}" value="${info.isActual ? info.actualAmount : ''}" placeholder="填寫實際入帳金額，例如 ${info.estimated}" class="field-input font-semibold" ${info.isActual ? 'required' : ''} />
                       </div>
                     </div>
@@ -3609,21 +3706,21 @@
 
           const d = Math.max(0, Number(daysEl.value) || 0);
           const r = Math.max(0, Number(rateEl.value) || 0);
-          const est = round2(d * r);
-          estEl.textContent = `預計：${fmtHKD(est)}`;
-          actEl.placeholder = `填寫實際入帳金額，例如 ${est}`;
+          const brk = getNetIncomeBreakdown(round2(d * r), useMpf);
+          estEl.textContent = formatPtEstHint(brk.gross, brk.mpf, brk.net);
+          actEl.placeholder = `填寫實際入帳金額，例如 ${brk.net}`;
 
           const checked = isActEl.checked;
           actWrap.classList.toggle('hidden', !checked);
           actEl.required = checked;
           if (checked) {
             const hasAct = actEl.value !== '' && actEl.value !== null;
-            const actVal = hasAct ? Math.max(0, Number(actEl.value) || 0) : est;
+            const actVal = hasAct ? Math.max(0, Number(actEl.value) || 0) : brk.net;
             pillEl.className = 'pill text-success';
             pillEl.textContent = hasAct ? `🟢 實收 ${fmtHKD(actVal)}` : `🟢 待填實收`;
           } else {
             pillEl.className = 'pill';
-            pillEl.textContent = `🟡 預計 ${fmtHKD(est)}`;
+            pillEl.textContent = `🟡 預計${useMpf ? '實收' : ''} ${fmtHKD(brk.net)}`;
           }
         };
 
@@ -3924,7 +4021,7 @@
       // ============================================================
       // 11. VERSIONING, SERVICE WORKER & UPDATE CHECKER
       // ============================================================
-      const APP_VERSION = '1.0.7';
+      const APP_VERSION = '1.0.8';
       const APP_BUILD_DATE = '2026-12-28';
       document.getElementById('appVersionPill').textContent = `v${APP_VERSION}`;
       document.getElementById('updateStatusMsg').textContent = `目前版本：v${APP_VERSION}（${APP_BUILD_DATE}）`;

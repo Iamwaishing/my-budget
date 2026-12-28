@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hk-budget-pwa-v1.0.7';
+const CACHE_NAME = 'hk-budget-pwa-v1.0.8';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
