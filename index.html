@@ -420,6 +420,20 @@
       color: var(--foreground);
       border: 1px solid var(--border);
     }
+    .preview-box {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--secondary);
+      color: var(--secondary-foreground);
+      font-size: 12px;
+      line-height: 1.55;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
 
     .seg-group {
       display: inline-flex;
@@ -702,12 +716,17 @@
       z-index: 55;
       background: var(--foreground);
       color: var(--background);
-      padding: 8px 16px;
-      border-radius: 999px;
+      padding: 8px 14px;
+      border-radius: 14px;
       font-size: 12.5px;
       font-weight: 500;
+      line-height: 1.4;
+      text-align: center;
+      max-width: calc(100vw - 24px);
+      width: max-content;
       box-shadow: var(--shadow-lg);
-      white-space: nowrap;
+      white-space: normal;
+      overflow-wrap: anywhere;
       pointer-events: none;
       opacity: 0;
       transition: opacity 0.2s ease;
@@ -1222,10 +1241,10 @@
             <h2 class="text-sm font-semibold">📱 版本資訊與檢查更新</h2>
             <p class="text-xs text-muted" style="margin-top:2px;">每次打開 App 會自動檢查更新；更新只會重載介面，不會刪除帳目或 Google Sheet 設定</p>
           </div>
-          <span id="appVersionPill" class="pill font-semibold">v1.0.6</span>
+          <span id="appVersionPill" class="pill font-semibold">v1.0.7</span>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div id="updateStatusMsg" class="text-muted">目前版本：v1.0.6（2026-12-28）</div>
+          <div id="updateStatusMsg" class="text-muted">目前版本：v1.0.7（2026-12-28）</div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button id="checkUpdateBtn" type="button" class="btn-primary">檢查更新</button>
@@ -3212,7 +3231,7 @@
                 <input name="endMonth" id="mFixEndMonth" type="month" value="${escapeHtml(exp.endMonth || '')}" class="field-input" />
               </div>
             </div>
-            <div id="mFixPreview" class="pill ${initInterval > 1 ? '' : 'hidden'}" style="display:${initInterval > 1 ? 'block' : 'none'};padding:8px 10px;border-radius:10px;line-height:1.5;"></div>
+            <div id="mFixPreview" class="preview-box ${initInterval > 1 ? '' : 'hidden'}"></div>
             <div class="flex justify-end gap-2" style="padding-top:6px;">
               <button type="button" id="mCancelBtn" class="btn-ghost">取消</button>
               <button type="submit" class="btn-primary">儲存</button>
@@ -3252,13 +3271,11 @@
             };
             const upcoming = getNextFixedExpenseDates(tempExp, state.settings.startDate || todayYMD(), 3);
             const monthlyAvg = tempExp.amount / interval;
-            previewEl.style.display = 'block';
             previewEl.classList.remove('hidden');
-            previewEl.textContent = upcoming.length > 0
-              ? `預計扣數日：${upcoming.join('、')}（折合約 ${fmtHKD(monthlyAvg)}／月）`
+            previewEl.innerHTML = upcoming.length > 0
+              ? `<div>預計扣數日：<strong>${upcoming.join('、')}</strong></div><div>折合約 ${fmtHKD(monthlyAvg)}／月</div>`
               : `每 ${interval} 個月扣數一次（折合約 ${fmtHKD(monthlyAvg)}／月）`;
           } else {
-            previewEl.style.display = 'none';
             previewEl.classList.add('hidden');
           }
         };
@@ -3405,7 +3422,7 @@
                   <input name="ptPayDay" id="mPtPayDay" type="number" min="1" max="31" inputmode="numeric" value="${initPtPayDay}" class="field-input" />
                 </div>
               </div>
-              <div id="mPtPreview" class="pill" style="display:block;padding:8px 10px;border-radius:10px;line-height:1.5;"></div>
+              <div id="mPtPreview" class="preview-box"></div>
               <div class="text-xxs text-muted">💡 儲存後，可隨時按「每月日數／實收」逐月修改返工日數，出糧後直接改寫真實金額。</div>
             </div>
             <div class="flex justify-end gap-2" style="padding-top:6px;">
@@ -3431,7 +3448,7 @@
           const timing = timingSel.value === 'same_month' ? 'same_month' : 'next_month';
           const sampleYM = ymOf(state.settings.startDate || todayYMD());
           const samplePay = getPartTimePayDate(sampleYM, { payDay: pDay, payTiming: timing });
-          previewEl.textContent = `預設每月預計：${fmtHKD(est)}（${d} 日 × ${fmtHKD(r)}）｜例：${sampleYM} 工作於 ${samplePay} 出糧`;
+          previewEl.innerHTML = `<div>預設每月預計：<strong>${fmtHKD(est)}</strong>（${d} 日 × ${fmtHKD(r)}）</div><div>例：${sampleYM} 工作將於 <strong>${samplePay}</strong> 出糧</div>`;
         };
         const syncTypeVisibility = () => {
           const t = typeSel.value;
@@ -3907,7 +3924,7 @@
       // ============================================================
       // 11. VERSIONING, SERVICE WORKER & UPDATE CHECKER
       // ============================================================
-      const APP_VERSION = '1.0.6';
+      const APP_VERSION = '1.0.7';
       const APP_BUILD_DATE = '2026-12-28';
       document.getElementById('appVersionPill').textContent = `v${APP_VERSION}`;
       document.getElementById('updateStatusMsg').textContent = `目前版本：v${APP_VERSION}（${APP_BUILD_DATE}）`;
